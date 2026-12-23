@@ -166,10 +166,11 @@ def render_ablation_svg(summary: dict[str, Any]) -> str:
     ]
 
     width, height = 960, 588
+    ver = summary.get("version", "0.3.1")
     parts = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="Agent Harness Lab v0.3.0 Ablation Chart">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="Agent Harness Lab v{ver} Ablation Chart">',
         '<rect width="100%" height="100%" rx="12" fill="#0f172a"/>',
-        '<text x="32" y="36" fill="#f8fafc" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="18" font-weight="700">Agent Harness Lab v0.3.0 — Offline Deterministic Replay Ablations (All 6 Primitives)</text>',
+        f'<text x="32" y="36" fill="#f8fafc" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="18" font-weight="700">Agent Harness Lab v{ver} — Offline Deterministic Replay Ablations (All 6 Primitives)</text>',
         '<text x="32" y="59" fill="#94a3b8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12">Measured via make bench with deterministic tokenizer (zero API calls)</text>',
         '<rect x="760" y="48" width="12" height="12" rx="3" fill="#64748b"/>',
         '<text x="778" y="58" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12">Naive</text>',

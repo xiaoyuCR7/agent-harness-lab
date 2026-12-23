@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.1] - 2026-12-23
+
+### Added
+- Bilingual GitHub Pages documentation site ([EN](https://xiaoyucr7.github.io/agent-harness-lab/) · [简体中文](https://xiaoyucr7.github.io/agent-harness-lab/zh-CN/)) built with VitePress (`website/`), single-source Python staging (`scripts/build_site_content.py`), local full-text search, dark mode, and auto-deploy workflow (`.github/workflows/pages.yml`).
+- Stateful `LoopBreaker.record_step()`, `reset_failure_counts()`, and `reset()` API plus `LoopGuardDecision` in `primitives/05_loop_breaker/hardened.py`.
+
+### Fixed
+- Delegated `MiniHarnessAgent.check_loop_guard()` and `record_file_edit()` directly to `self.loop_breaker`, enforcing `token_budget` and exponential backoff while keeping edit-triggered failure counter resets.
+- Wrapped `URLError`, `TimeoutError`, `OSError`, invalid JSON bodies, empty `"choices": []`, and malformed tool-call JSON arguments in contextual `RuntimeError` inside `LiveProviderAdapter` (`eval/metrics.py`).
+- Extended `PermissionSandbox` (`primitives/06_permission_sandbox/hardened.py`) with `_extract_paths_to_check(argv)` to validate path-bearing option flags (`--output=`, `--output-dir`, `--output-file`, `--junitxml`, `-o`, `-C`, etc.) across allowlisted commands and deny empty/missing `cat` paths; hardened `run_live_session()` path checks in `examples/mini_harness_agent.py`.
+- Updated `redact_secrets()` to preserve key names, delimiters, and quotes when redacting generic `api_key`/`token`/`secret`/`password` assignments while remaining idempotent on `sk-`/`ghp_`/`AKIA` tokens.
+- Standardized mixed-language heading in `README.md` (`EN + ZH-CN`) and expanded the test suite to `41` passing tests (adding `tests/test_site_builder.py` and regression tests for all fixes).
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

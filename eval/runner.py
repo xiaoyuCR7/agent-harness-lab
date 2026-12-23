@@ -476,7 +476,7 @@ def _format_terminal_summary(summary: dict[str, Any]) -> str:
 
 def run_all() -> dict[str, Any]:
     return {
-        "version": "0.3.0",
+        "version": "0.3.1",
         "mode": "offline_deterministic_replay",
         "generated_at_utc": datetime.now(UTC).replace(microsecond=0).isoformat(),
         "primitives": {

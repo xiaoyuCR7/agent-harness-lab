@@ -63,8 +63,8 @@ Honest note: 06 command gate leaves 1/1 OS-sandbox-only threat(s) for container 
 **`pytest -q` 真实终端输出：**
 
 ```text
-...........................                                              [100%]
-27 passed in 2.18s
+.........................................                                [100%]
+41 passed in 3.31s
 ```
 
 ### 接入真实大模型实测（零 SDK 依赖）
@@ -85,11 +85,11 @@ ANTHROPIC_API_KEY=sk-ant-... python3 examples/mini_harness_agent.py --live --pro
 
 离线模式（`make bench` / `make demo`）绝不会访问网络。
 
-## 离线确定性回放结果（`v0.3.0`）
+## 离线确定性回放结果（`v0.3.1`）
 
 由 `make bench`（`mode: offline_deterministic_replay`）基于 `fixtures/` 中的确定性夹具（已提交的 `refactoring_session.json` 及由 `fixtures/generate_fixtures.py` 自动生成的夹具）实测产出，完整数据见 [`results/benchmark_table.md`](results/benchmark_table.md) 与 [`results/benchmark_summary.json`](results/benchmark_summary.json)。
 
-![Agent Harness Lab v0.3.0 离线确定性回放消融图](results/ablation_chart.svg)
+![Agent Harness Lab v0.3.1 离线确定性回放消融图](results/ablation_chart.svg)
 
 | 原语 | 核心指标 | Naive | Hardened | 变化 | 次要指标（Naive → Hardened） |
 | :--- | :--- | ---: | ---: | ---: | :--- |

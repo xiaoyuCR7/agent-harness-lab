@@ -1,8 +1,8 @@
 # Offline Deterministic Replay Benchmark
 
-- **Version:** `0.3.0`
+- **Version:** `0.3.1`
 - **Mode:** `offline_deterministic_replay` (zero API calls, deterministic tokenizer)
-- **Timestamp (UTC):** `2026-12-23T13:48:12+00:00`
+- **Timestamp (UTC):** `2026-12-23T14:38:33+00:00`
 - **Fixtures:** `refactoring_session.json`, `tool_catalog_40.json`, `build_test_logs.json`, `subagent_tasks.json`, `loop_trace.json`, `sandbox_calls.json`
 
 | Primitive | Primary Metric | Naive | Hardened | Change | Secondary Metric (Naive → Hardened) |

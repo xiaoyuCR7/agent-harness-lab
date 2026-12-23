@@ -61,7 +61,7 @@ export default defineConfig({
           { text: 'Primitives', link: '/primitives/01-context-compaction' },
           { text: 'Benchmarks', link: '/benchmarks' },
           { text: 'Discussions', link: `${REPO_URL}/discussions` },
-          { text: 'v0.3.0', link: `${REPO_URL}/releases/tag/v0.3.0` },
+          { text: 'v0.3.1', link: `${REPO_URL}/releases/tag/v0.3.1` },
         ],
         sidebar: [
           {
@@ -136,7 +136,7 @@ export default defineConfig({
           { text: '核心原语', link: '/zh-CN/primitives/01-context-compaction' },
           { text: '评测基准', link: '/zh-CN/benchmarks' },
           { text: '社区讨论', link: `${REPO_URL}/discussions` },
-          { text: 'v0.3.0', link: `${REPO_URL}/releases/tag/v0.3.0` },
+          { text: 'v0.3.1', link: `${REPO_URL}/releases/tag/v0.3.1` },
         ],
         sidebar: [
           {

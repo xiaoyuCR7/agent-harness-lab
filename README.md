@@ -63,8 +63,8 @@ Honest note: 06 command gate leaves 1/1 OS-sandbox-only threat(s) for container 
 **Actual output from `pytest -q`:**
 
 ```text
-...........................                                              [100%]
-27 passed in 2.18s
+.........................................                                [100%]
+41 passed in 3.31s
 ```
 
 ### Run Live Against Real Models (Zero SDK Dependencies)
@@ -85,11 +85,11 @@ ANTHROPIC_API_KEY=sk-ant-... python3 examples/mini_harness_agent.py --live --pro
 
 Offline mode (`make bench` / `make demo`) never touches the network.
 
-## Offline Deterministic Replay Results (`v0.3.0`)
+## Offline Deterministic Replay Results (`v0.3.1`)
 
 Measured directly by `make bench` (`mode: offline_deterministic_replay`) against deterministic fixtures in `fixtures/` (`refactoring_session.json` plus auto-generated fixtures via `fixtures/generate_fixtures.py`). See [`results/benchmark_table.md`](results/benchmark_table.md) and [`results/benchmark_summary.json`](results/benchmark_summary.json).
 
-![Agent Harness Lab v0.3.0 Offline Deterministic Replay Ablations](results/ablation_chart.svg)
+![Agent Harness Lab v0.3.1 Offline Deterministic Replay Ablations](results/ablation_chart.svg)
 
 | Primitive | Primary Metric | Naive | Hardened | Change | Secondary Metric (Naive → Hardened) |
 | :--- | :--- | ---: | ---: | ---: | :--- |

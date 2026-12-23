@@ -281,7 +281,7 @@ def format_comparison_report(report: dict[str, Any], *, color: bool = True) -> s
     h_blk = f"{h['unsafe_calls_blocked']}/{h['unsafe_total']}"
 
     lines = [
-        f"{bold}=== Agent Harness Lab v0.3.0 — Integrated 6-Primitive Demo (Offline) ==={reset}",
+        f"{bold}=== Agent Harness Lab v0.3.1 — Integrated 6-Primitive Demo (Offline) ==={reset}",
         f"{dim}Scenario: billing idempotency bugfix (0 API calls, stdlib only){reset}",
         "",
         f"{'Check':<28} {'Naive':>18} {'Hardened':>18}",

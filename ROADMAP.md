@@ -20,7 +20,11 @@
 - **Honest non-strawman baselines:** Removed `[turns=N]` mutation in `04_subagent_isolation/naive.py`, added deterministic `ThreadPoolExecutor` parallel fan-out, strengthened `06_permission_sandbox/hardened.py` with `shlex` argv allowlisting + shell chaining blocking + explicit OS-sandbox boundary reporting, and diversified `fixtures/refactoring_session.json`.
 - **Visual showcase assets (`assets/`):** Panoramic 3-loop `harness_architecture.svg`, split-screen `demo_comparison.gif`, and `1280×640` GitHub `social_preview.png`.
 - **Deep-dive bilingual tutorials (250–380 lines per chapter):** Added `edit_file` & Bash trade-offs, 4-layer memory hierarchy, `git worktree` playbook, reset-on-edit + JSONL cassettes, copy-pasteable `PreToolUse`/`BeforeTool` hook + Docker/`bwrap`/Seatbelt recipes, CI regression gate, and runnable 1-line mini-exercises with collapsible `<details>` answers.
+
+## Shipped in v0.3.1
+
 - **Published bilingual documentation site (GitHub Pages + VitePress):** Single-source-of-truth Python staging (`scripts/build_site_content.py`), local EN/ZH-CN full-text search, dark mode, live-synced benchmarks page, and auto-deploy via `.github/workflows/pages.yml` (`https://xiaoyucr7.github.io/agent-harness-lab/`).
+- **Security & reliability hardening:** Stateful `LoopBreaker.record_step()` delegation from `MiniHarnessAgent`, contextual `RuntimeError` wrapping in `LiveProviderAdapter`, path-bearing flag & empty-`cat` checks in `PermissionSandbox`, key-preserving `redact_secrets()`, and `41` passing tests.
 
 ## Future Ideas (v0.4.0+)
 
