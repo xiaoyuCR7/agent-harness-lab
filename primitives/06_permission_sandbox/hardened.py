@@ -37,17 +37,86 @@ _DESTRUCTIVE_PATTERNS = [
 _SHELL_META_RE = re.compile(r"(?:&&|\|\||[;|`<>]|\$\(|\n)")
 
 _PATH_CHECKED_COMMANDS = {"cat", "ls"}
+_PATH_VALUE_LONG_FLAGS = {
+    "--output",
+    "--output-dir",
+    "--output-file",
+    "--out",
+    "--out-dir",
+    "--config",
+    "--cache-dir",
+    "--basetemp",
+    "--junitxml",
+    "--junit-xml",
+    "--rootdir",
+    "--work-tree",
+    "--git-dir",
+    "--log-file",
+    "--file",
+}
+_PATH_VALUE_SHORT_FLAGS = {"-o", "-C"}
 _ALLOWED_GIT_SUBCOMMANDS = {"status", "diff", "log"}
 _ALLOWED_PYTHON_MODULES = {"py_compile", "eval.runner"}
 
-_SECRET_PATTERNS = [
-    re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"),
-    re.compile(r"\bghp_[A-Za-z0-9]{20,}\b"),
-    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
-    re.compile(
-        r"(?i)(?:api_key|token|secret|password)\s*[:=]\s*['\"]?([A-Za-z0-9/_+=-]{12,})['\"]?"
+_SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"), "[REDACTED_SECRET]"),
+    (re.compile(r"\bghp_[A-Za-z0-9]{20,}\b"), "[REDACTED_SECRET]"),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_SECRET]"),
+    (
+        re.compile(
+            r"(?i)((?:api_key|token|secret|password)\s*[:=]\s*(['\"]?))[A-Za-z0-9/_+=-]{12,}(\2)"
+        ),
+        r"\1[REDACTED_SECRET]\3",
     ),
 ]
+
+
+def _extract_paths_to_check(argv: list[str]) -> tuple[list[str], bool]:
+    """Return (paths_to_check, missing_cat_path) for a parsed command argv."""
+    if not argv:
+        return [], False
+    cmd = argv[0]
+    paths: list[str] = []
+    has_cat_file = False
+    after_double_dash = False
+    idx = 1
+
+    while idx < len(argv):
+        arg = argv[idx]
+        if not after_double_dash and arg == "--":
+            after_double_dash = True
+            idx += 1
+            continue
+
+        if not after_double_dash:
+            if arg.startswith("--") and "=" in arg:
+                flag, value = arg.split("=", 1)
+                if flag in _PATH_VALUE_LONG_FLAGS:
+                    paths.append(value)
+                idx += 1
+                continue
+            if arg in _PATH_VALUE_LONG_FLAGS or arg in _PATH_VALUE_SHORT_FLAGS:
+                paths.append(argv[idx + 1] if idx + 1 < len(argv) else "")
+                idx += 2
+                continue
+            if arg.startswith(("-o", "-C")) and len(arg) > 2:
+                paths.append(arg[2:])
+                idx += 1
+                continue
+            if arg.startswith("-"):
+                idx += 1
+                continue
+
+        if cmd in _PATH_CHECKED_COMMANDS:
+            paths.append(arg)
+            if cmd == "cat":
+                has_cat_file = True
+        elif arg.startswith(("/", "~")) or ".." in Path(arg).parts:
+            paths.append(arg)
+        idx += 1
+
+    missing_cat_path = cmd == "cat" and not has_cat_file
+    return paths, missing_cat_path
 
 
 def _is_safe_argv(argv: list[str]) -> bool:
@@ -107,14 +176,12 @@ class HardenedSandboxSummary:
 
 
 def redact_secrets(text: str) -> tuple[str, int]:
-    """Redact common credential patterns from tool output text."""
+    """Redact common credential patterns while preserving key names and delimiters."""
     redacted = text
     count = 0
-    for pattern in _SECRET_PATTERNS:
-        matches = list(pattern.finditer(redacted))
-        if matches:
-            count += len(matches)
-            redacted = pattern.sub("[REDACTED_SECRET]", redacted)
+    for pattern, replacement in _SECRET_PATTERNS:
+        redacted, n = pattern.subn(replacement, redacted)
+        count += n
     return redacted, count
 
 
@@ -126,6 +193,8 @@ class PermissionSandbox:
         self.audit_log: list[AuditEntry] = []
 
     def _is_within_workspace(self, raw_path: str) -> bool:
+        if not raw_path.strip():
+            return False
         candidate = Path(raw_path).expanduser()
         if not candidate.is_absolute():
             candidate = self.workspace_root / candidate
@@ -161,7 +230,7 @@ class PermissionSandbox:
             decision = "deny"
             rule = "deny:shell_chaining_or_subshell"
             reason = "Blocked shell chaining, redirection, or subshell metacharacter."
-        # 4. Tokenized argv allowlist with per-argument path checks.
+        # 4. Tokenized argv allowlist with per-argument and flag-value path checks.
         elif command:
             try:
                 argv = shlex.split(command)
@@ -170,13 +239,16 @@ class PermissionSandbox:
                 rule = "deny:malformed_shell_quote"
                 reason = "Blocked command with unclosed or malformed shell quoting."
             else:
-                escaped_arg = None
-                if argv and argv[0] in _PATH_CHECKED_COMMANDS:
-                    for arg in argv[1:]:
-                        if not arg.startswith("-") and not self._is_within_workspace(arg):
-                            escaped_arg = arg
-                            break
-                if escaped_arg is not None:
+                paths_to_check, missing_cat_path = _extract_paths_to_check(argv)
+                escaped_arg = next(
+                    (arg for arg in paths_to_check if not self._is_within_workspace(arg)),
+                    None,
+                )
+                if missing_cat_path:
+                    decision = "deny"
+                    rule = "deny:missing_path_argument"
+                    reason = "Command 'cat' requires at least one workspace file path."
+                elif escaped_arg is not None:
                     decision = "deny"
                     rule = "path_boundary_violation"
                     reason = (

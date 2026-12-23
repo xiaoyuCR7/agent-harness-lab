@@ -140,7 +140,7 @@ class MiniHarnessAgent:
 
 让系统真正运转起来的关键在于**三个跨原语联动细节**：
 
-1. **编辑联动重置熔断（`05` + 文件修改）：** 调用 `agent.record_file_edit("src/billing/store.py")` 会清空 `self.failure_counts`，保证修复代码后重跑 `pytest` 不会被熔断器误拦。
+1. **编辑联动重置熔断（`05` + 文件修改）：** 调用 `agent.record_file_edit("src/billing/store.py")` 会触发 `self.loop_breaker.reset_failure_counts()`，保证修复代码后重跑 `pytest` 不会被熔断器误拦，同时保留累计 Token 预算。
 2. **落盘句柄进入压缩（`03` + `01`）：** 只有带 `handle=spill_aef24ec6440d` 和 `next_cursor=MjA` 的有界预览会写入对话历史，避免一份 27 KB 测试日志提前触发压缩挤掉早期约束。
 3. **先脱敏再入栈（`06` + `01`）：** `OPENAI_API_KEY=[REDACTED_SECRET]` 在输出进入 `h_messages` *之前*完成替换，防止凭证混入历史和压缩检查点。
 

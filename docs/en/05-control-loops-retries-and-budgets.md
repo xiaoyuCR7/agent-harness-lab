@@ -138,7 +138,7 @@ Look at how [`examples/mini_harness_agent.py`](../../examples/mini_harness_agent
 ```python
 def record_file_edit(self, rel_path: str) -> None:
     """Reset cached test-failure counters whenever workspace code changes."""
-    self.failure_counts.clear()
+    self.loop_breaker.reset_failure_counts()
     self.messages.append(
         {
             "id": f"edit_{len(self.messages)}",

@@ -70,14 +70,14 @@ def _is_safe_argv(argv: list[str]) -> bool:
     return False
 ```
 
-而且在 `evaluate()` 中，即便调用方漏传了 `target_path`，文件读取命令（`cat`、`ls`）依然会检查**每一个非选项参数**：
+而且在 `evaluate()` 中，即便调用方漏传了 `target_path`，`_extract_paths_to_check(argv)` 也会校验文件读取命令（`cat`、`ls`，并拒绝空路径 `cat`）以及白名单命令中常见的输出/路径选项（`--output=`、`--output-dir`、`-o`、`-C` 等）：
 
 ```python
-if argv and argv[0] in _PATH_CHECKED_COMMANDS:
-    for arg in argv[1:]:
-        if not arg.startswith("-") and not self._is_within_workspace(arg):
-            escaped_arg = arg
-            break
+paths_to_check, missing_cat_path = _extract_paths_to_check(argv)
+escaped_arg = next(
+    (arg for arg in paths_to_check if not self._is_within_workspace(arg)),
+    None,
+)
 ```
 
 > **切记：** 真实执行器应直接把 `argv` 交给 `subprocess.run(argv, shell=False)`，绝不要把原始命令字符串再丢回 `/bin/sh -c`。

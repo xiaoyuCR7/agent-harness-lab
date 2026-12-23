@@ -138,7 +138,7 @@ def _compute_backoff(self, repeat_count: int) -> float:
 ```python
 def record_file_edit(self, rel_path: str) -> None:
     """只要工作区代码发生变更，就清空已缓存的测试失败计数。"""
-    self.failure_counts.clear()
+    self.loop_breaker.reset_failure_counts()
     self.messages.append(
         {
             "id": f"edit_{len(self.messages)}",

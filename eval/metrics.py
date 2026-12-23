@@ -70,10 +70,16 @@ class LiveProviderAdapter:
         req = urllib.request.Request(url, data=body, headers=headers, method="POST")
         try:
             with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
-                return json.loads(resp.read().decode("utf-8"))
+                raw_body = resp.read().decode("utf-8")
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:300]
             raise RuntimeError(f"Provider HTTP {exc.code}: {detail}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise RuntimeError(f"Provider network/timeout error for {url}: {exc}") from exc
+        try:
+            return json.loads(raw_body)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"Provider returned invalid JSON from {url}: {exc}") from exc
 
     def complete_messages(
         self,
@@ -161,12 +167,25 @@ class LiveProviderAdapter:
                 for t in tools
             ]
         raw = self._post_json(url, headers, payload)
-        choice = raw.get("choices", [{}])[0].get("message", {})
+        choices = raw.get("choices")
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise RuntimeError(
+                f"Provider returned empty or malformed choices for model {self.model!r}."
+            )
+        choice = choices[0].get("message") or {}
         tool_calls = []
         for tc in choice.get("tool_calls", []) or []:
             fn = tc.get("function", {})
             raw_args = fn.get("arguments", "{}")
-            parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+            if isinstance(raw_args, str):
+                try:
+                    parsed_args = json.loads(raw_args) if raw_args.strip() else {}
+                except json.JSONDecodeError as exc:
+                    raise RuntimeError(
+                        f"Malformed JSON arguments for tool {fn.get('name', '')!r}: {exc}"
+                    ) from exc
+            else:
+                parsed_args = raw_args
             tool_calls.append(
                 {
                     "id": str(tc.get("id", "")),

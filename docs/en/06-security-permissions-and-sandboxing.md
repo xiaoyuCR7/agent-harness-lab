@@ -70,14 +70,14 @@ def _is_safe_argv(argv: list[str]) -> bool:
     return False
 ```
 
-And inside `evaluate()`, even when `target_path` is omitted from the tool call payload, file-reading commands (`cat`, `ls`) still validate **every non-flag argument**:
+And inside `evaluate()`, even when `target_path` is omitted from the tool call payload, `_extract_paths_to_check(argv)` validates file-reading commands (`cat`, `ls`, rejecting empty `cat`) **and** path-bearing flags (`--output=`, `--output-dir`, `-o`, `-C`, etc.) across allowlisted commands:
 
 ```python
-if argv and argv[0] in _PATH_CHECKED_COMMANDS:
-    for arg in argv[1:]:
-        if not arg.startswith("-") and not self._is_within_workspace(arg):
-            escaped_arg = arg
-            break
+paths_to_check, missing_cat_path = _extract_paths_to_check(argv)
+escaped_arg = next(
+    (arg for arg in paths_to_check if not self._is_within_workspace(arg)),
+    None,
+)
 ```
 
 > **Remember:** In real execution, pass `argv` directly to `subprocess.run(argv, shell=False)`—never hand the raw string back to `/bin/sh -c`.

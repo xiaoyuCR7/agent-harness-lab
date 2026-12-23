@@ -39,6 +39,19 @@ class HardenedLoopResult:
     recovery_hints: list[str] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class LoopGuardDecision:
+    """Decision returned by LoopBreaker.record_step() for a single tool call."""
+
+    allowed: bool
+    stop_reason: str | None
+    hint: str
+    backoff_sec: float | None
+    wasted_call: bool
+    step_tokens: int
+    recovered: bool = False
+
+
 class LoopBreaker:
     """Prevents doom loops via fingerprinting, error counting, backoff, and caps."""
 
@@ -53,75 +66,147 @@ class LoopBreaker:
         self.token_budget = token_budget
         self.base_backoff_sec = base_backoff_sec
         self.max_backoff_sec = max_backoff_sec
+        self._failure_counts: Counter[str] = Counter()
+        self._error_sig_counts: Counter[str] = Counter()
+        self._cumulative_tokens: int = 0
+        self.backoff_schedule: list[float] = []
+        self.recovery_hints: list[str] = []
+        self.last_stop_reason: str | None = None
 
     def _compute_backoff(self, repeat_count: int) -> float:
         return min(self.max_backoff_sec, self.base_backoff_sec * (2 ** max(0, repeat_count - 1)))
 
+    def reset_failure_counts(self) -> None:
+        """Clear repeated-failure counters (e.g., after a file edit) while keeping token budget."""
+        self._failure_counts.clear()
+        self._error_sig_counts.clear()
+
+    def reset(self) -> None:
+        """Reset all breaker state, including cumulative token budget and history."""
+        self.reset_failure_counts()
+        self._cumulative_tokens = 0
+        self.backoff_schedule.clear()
+        self.recovery_hints.clear()
+        self.last_stop_reason = None
+
+    def record_step(
+        self,
+        tool: str,
+        args: dict[str, Any],
+        status: str = "ok",
+        output: str = "",
+        *,
+        is_recovery: bool = False,
+    ) -> LoopGuardDecision:
+        """Evaluate and record one tool call against failure, backoff, and token budgets."""
+        norm_args = args if isinstance(args, dict) else {"raw": str(args)}
+        fp = canonical_call_fingerprint(tool, norm_args)
+        step_tokens = estimate_tokens(f"{tool} {json_dumps_canonical(norm_args)} {output}")
+
+        if self._failure_counts[fp] >= self.max_identical_failures:
+            reason = f"circuit_open:identical_failure_limit:{tool}"
+            hint = (
+                f"Blocked repeated failing call to '{tool}' (fp={fp[:8]}). "
+                "Inspect previous error output, change arguments, or pivot to another tool."
+            )
+            self.last_stop_reason = reason
+            self.recovery_hints.append(hint)
+            return LoopGuardDecision(
+                allowed=False,
+                stop_reason=reason,
+                hint=hint,
+                backoff_sec=None,
+                wasted_call=False,
+                step_tokens=step_tokens,
+            )
+
+        if self._cumulative_tokens + step_tokens > self.token_budget:
+            reason = "circuit_open:token_budget_exceeded"
+            hint = (
+                f"Stopped loop at token budget ({self.token_budget}). "
+                "Summarize progress and ask for narrowed scope."
+            )
+            self.last_stop_reason = reason
+            self.recovery_hints.append(hint)
+            return LoopGuardDecision(
+                allowed=False,
+                stop_reason=reason,
+                hint=hint,
+                backoff_sec=None,
+                wasted_call=False,
+                step_tokens=step_tokens,
+            )
+
+        self._cumulative_tokens += step_tokens
+
+        if status == "error":
+            err_sig = sha256_prefix(f"{tool}:{output.strip()}", length=12)
+            wasted = self._failure_counts[fp] > 0
+            self._failure_counts[fp] += 1
+            self._error_sig_counts[err_sig] += 1
+            delay = self._compute_backoff(self._failure_counts[fp])
+            self.backoff_schedule.append(delay)
+            hint = ""
+            if self._failure_counts[fp] == self.max_identical_failures:
+                hint = (
+                    f"Repeated error detected for '{tool}' ({self._failure_counts[fp]}x). "
+                    "Next identical attempt will be blocked."
+                )
+                self.recovery_hints.append(hint)
+            return LoopGuardDecision(
+                allowed=True,
+                stop_reason=None,
+                hint=hint,
+                backoff_sec=delay,
+                wasted_call=wasted,
+                step_tokens=step_tokens,
+            )
+
+        return LoopGuardDecision(
+            allowed=True,
+            stop_reason=None,
+            hint="",
+            backoff_sec=None,
+            wasted_call=False,
+            step_tokens=step_tokens,
+            recovered=bool(is_recovery),
+        )
+
     def run_trace(self, events: list[dict[str, Any]]) -> HardenedLoopResult:
         """Replay a sequence of tool calls and enforce circuit-breaker guardrails."""
-        failure_counts: Counter[str] = Counter()
-        error_sig_counts: Counter[str] = Counter()
+        self.reset()
         total_calls = 0
         failed_calls = 0
         wasted_calls = 0
         wasted_tokens = 0
-        cumulative_tokens = 0
         stopped = False
         stop_reason: str | None = None
         recovered = False
-        backoff_schedule: list[float] = []
-        hints: list[str] = []
 
         for event in events:
             tool = str(event.get("tool", "unknown"))
             args = event.get("args", {})
-            if not isinstance(args, dict):
-                args = {"raw": str(args)}
             output = str(event.get("output", ""))
             status = str(event.get("status", "ok"))
-            fp = canonical_call_fingerprint(tool, args)
-            step_tokens = estimate_tokens(f"{tool} {json_dumps_canonical(args)} {output}")
-
-            # Block duplicate call immediately once circuit is tripped for that fingerprint.
-            if failure_counts[fp] >= self.max_identical_failures:
+            decision = self.record_step(
+                tool,
+                args,
+                status=status,
+                output=output,
+                is_recovery=bool(event.get("is_recovery")),
+            )
+            if not decision.allowed:
                 stopped = True
-                stop_reason = f"circuit_open:identical_failure_limit:{tool}"
-                hints.append(
-                    f"Blocked repeated failing call to '{tool}' (fp={fp[:8]}). "
-                    "Inspect previous error output, change arguments, or pivot to another tool."
-                )
-                break
-
-            if cumulative_tokens + step_tokens > self.token_budget:
-                stopped = True
-                stop_reason = "circuit_open:token_budget_exceeded"
-                hints.append(
-                    f"Stopped loop at token budget ({self.token_budget}). "
-                    "Summarize progress and ask for narrowed scope."
-                )
+                stop_reason = decision.stop_reason
                 break
 
             total_calls += 1
-            cumulative_tokens += step_tokens
-
             if status == "error":
                 failed_calls += 1
-                err_sig = sha256_prefix(f"{tool}:{output.strip()}", length=12)
-                if failure_counts[fp] > 0:
+                if decision.wasted_call:
                     wasted_calls += 1
-                    wasted_tokens += step_tokens
-                failure_counts[fp] += 1
-                error_sig_counts[err_sig] += 1
-
-                if failure_counts[fp] >= 1:
-                    delay = self._compute_backoff(failure_counts[fp])
-                    backoff_schedule.append(delay)
-                    if failure_counts[fp] == self.max_identical_failures:
-                        hints.append(
-                            f"Repeated error detected for '{tool}' ({failure_counts[fp]}x). "
-                            "Next identical attempt will be blocked."
-                        )
-            elif event.get("is_recovery"):
+                    wasted_tokens += decision.step_tokens
+            elif decision.recovered:
                 recovered = True
 
         return HardenedLoopResult(
@@ -132,6 +217,6 @@ class LoopBreaker:
             stopped_by_breaker=stopped,
             stop_reason=stop_reason,
             recovered=recovered,
-            backoff_schedule_sec=backoff_schedule,
-            recovery_hints=hints,
+            backoff_schedule_sec=list(self.backoff_schedule),
+            recovery_hints=list(self.recovery_hints),
         )

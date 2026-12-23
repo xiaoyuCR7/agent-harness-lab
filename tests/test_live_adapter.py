@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import socket
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -159,3 +161,116 @@ def test_missing_credentials_raises_runtime_error() -> None:
     adapter = LiveProviderAdapter(api_key_env="DEFINITELY_UNSET_AHL_KEY", model="gpt-test")
     with pytest.raises(RuntimeError):
         adapter.complete("test")
+
+
+def test_empty_choices_raises_runtime_error() -> None:
+    def _respond(path: str, headers: dict[str, str], body: dict[str, Any]) -> tuple[int, dict]:
+        return 200, {"choices": []}
+
+    with _local_json_server(_respond) as (port, _seen):
+        adapter = LiveProviderAdapter(
+            provider="openai-compatible",
+            model="gpt-test",
+            api_key_env="",
+            base_url=f"http://127.0.0.1:{port}/v1",
+        )
+        with pytest.raises(RuntimeError, match="empty or malformed choices"):
+            adapter.complete("ping")
+
+
+def test_malformed_tool_call_json_raises_runtime_error() -> None:
+    def _respond(path: str, headers: dict[str, str], body: dict[str, Any]) -> tuple[int, dict]:
+        return 200, {
+            "choices": [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": "",
+                        "tool_calls": [
+                            {
+                                "id": "c1",
+                                "type": "function",
+                                "function": {"name": "fs_read_file", "arguments": "{bad json"},
+                            }
+                        ],
+                    }
+                }
+            ]
+        }
+
+    with _local_json_server(_respond) as (port, _seen):
+        adapter = LiveProviderAdapter(
+            provider="openai-compatible",
+            model="gpt-test",
+            api_key_env="",
+            base_url=f"http://127.0.0.1:{port}/v1",
+        )
+        with pytest.raises(RuntimeError, match="Malformed JSON arguments"):
+            adapter.complete("ping")
+
+
+def test_network_error_raises_runtime_error() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        closed_port = sock.getsockname()[1]
+
+    adapter = LiveProviderAdapter(
+        provider="openai-compatible",
+        model="gpt-test",
+        api_key_env="",
+        base_url=f"http://127.0.0.1:{closed_port}/v1",
+        timeout_sec=1.0,
+    )
+    with pytest.raises(RuntimeError, match="network/timeout error"):
+        adapter.complete("ping")
+
+
+def test_timeout_error_raises_runtime_error() -> None:
+    def _slow(path: str, headers: dict[str, str], body: dict[str, Any]) -> tuple[int, dict]:
+        time.sleep(0.4)
+        return 200, {"choices": [{"message": {"content": "late"}}]}
+
+    with _local_json_server(_slow) as (port, _seen):
+        adapter = LiveProviderAdapter(
+            provider="openai-compatible",
+            model="gpt-test",
+            api_key_env="",
+            base_url=f"http://127.0.0.1:{port}/v1",
+            timeout_sec=0.05,
+        )
+        with pytest.raises(RuntimeError, match="network/timeout error"):
+            adapter.complete("ping")
+
+
+def test_invalid_json_response_raises_runtime_error() -> None:
+    class _BadJsonHandler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:  # noqa: N802
+            length = int(self.headers.get("Content-Length", "0"))
+            _ = self.rfile.read(length)
+            raw = b"not-json-at-all"
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            return
+
+    server = HTTPServer(("127.0.0.1", 0), _BadJsonHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        adapter = LiveProviderAdapter(
+            provider="openai-compatible",
+            model="gpt-test",
+            api_key_env="",
+            base_url=f"http://127.0.0.1:{port}/v1",
+        )
+        with pytest.raises(RuntimeError, match="invalid JSON"):
+            adapter.complete("ping")
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2.0)

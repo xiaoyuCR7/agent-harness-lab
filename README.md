@@ -119,7 +119,7 @@ Measured directly by `make bench` (`mode: offline_deterministic_replay`) against
 | Duplicate fingerprints, backoff schedule, breaker stops, edit resets | Whether a live model pivots after a recovery hint |
 | Path-boundary blocks, `shlex` chaining blocks, redactions, audit logs | Novel runtime exploits or indirect injections outside fixtures |
 
-## Deep-Dive Engineering Tutorial Series (7 Chapters, EN + 中文)
+## Deep-Dive Engineering Tutorial Series (7 Chapters, EN + ZH-CN)
 
 | Ch. | Title | Key Deep-Dive Additions (`v0.3.0`) | Primitive |
 | :---: | :--- | :--- | :--- |

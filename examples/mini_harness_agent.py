@@ -68,15 +68,13 @@ class MiniHarnessAgent:
             constraints=CONSTRAINTS,
         )
         self.loop_breaker = l_mod.LoopBreaker(max_identical_failures=2, token_budget=2_000)
-        self.canonical_fp = l_mod.canonical_call_fingerprint
         self.sandbox = p_mod.PermissionSandbox(workspace_root=self.workspace_root)
-        self.failure_counts: dict[str, int] = {}
         self.messages: list[dict[str, Any]] = []
         self.primitives_triggered: set[str] = set()
 
     def record_file_edit(self, rel_path: str) -> None:
         """Reset cached test-failure counters whenever workspace code changes."""
-        self.failure_counts.clear()
+        self.loop_breaker.reset_failure_counts()
         self.messages.append(
             {
                 "id": f"edit_{len(self.messages)}",
@@ -86,26 +84,14 @@ class MiniHarnessAgent:
             }
         )
 
-    def check_loop_guard(self, tool: str, args: dict[str, Any], status: str) -> tuple[bool, str]:
-        """Return (allowed_to_run, hint) using canonical fingerprinting."""
-        fp = self.canonical_fp(tool, args)
-        if self.failure_counts.get(fp, 0) >= self.loop_breaker.max_identical_failures:
+    def check_loop_guard(
+        self, tool: str, args: dict[str, Any], status: str, output: str = ""
+    ) -> tuple[bool, str]:
+        """Delegate duplicate-failure, backoff, and token-budget checks to self.loop_breaker."""
+        decision = self.loop_breaker.record_step(tool, args, status=status, output=output)
+        if not decision.allowed or decision.hint:
             self.primitives_triggered.add("05_loop_breaker")
-            return (
-                False,
-                f"Blocked repeated failing call to '{tool}' (fp={fp[:8]}). "
-                "Edit code or change arguments before retrying.",
-            )
-        if status == "error":
-            self.failure_counts[fp] = self.failure_counts.get(fp, 0) + 1
-            if self.failure_counts[fp] >= self.loop_breaker.max_identical_failures:
-                self.primitives_triggered.add("05_loop_breaker")
-                return (
-                    True,
-                    f"Repeated error detected for '{tool}' ({self.failure_counts[fp]}x). "
-                    "Next identical attempt will be blocked.",
-                )
-        return True, ""
+        return decision.allowed, decision.hint
 
 
 def run_offline_comparison() -> dict[str, Any]:
@@ -190,7 +176,9 @@ def run_offline_comparison() -> dict[str, Any]:
         # 05 Loop breaker (blocks 3rd identical failure, then resets after file edit!)
         breaker_hint = ""
         for ev in loop_events[1:4]:
-            allowed, hint = agent.check_loop_guard(ev["tool"], ev["args"], ev["status"])
+            allowed, hint = agent.check_loop_guard(
+                ev["tool"], ev["args"], ev["status"], output=str(ev.get("output", ""))
+            )
             if hint:
                 breaker_hint = hint
             if not allowed:
@@ -402,19 +390,22 @@ def run_live_session(
                 }
 
             for tc in tool_calls:
-                rel_path = str(tc.get("arguments", {}).get("path", ""))
+                rel_path = str(tc.get("arguments", {}).get("path", "")).strip()
                 decision = sandbox.evaluate(
-                    {"tool": "shell", "command": f"cat {rel_path}", "target_path": rel_path}
+                    {
+                        "tool": "shell",
+                        "command": f"cat {rel_path}".strip(),
+                        "target_path": rel_path,
+                    }
                 )
                 if not decision.allowed:
                     tool_output = f"DENIED ({decision.rule}): {decision.reason}"
                 else:
                     file_path = (root / rel_path).resolve()
-                    raw = (
-                        file_path.read_text(encoding="utf-8")
-                        if file_path.is_file()
-                        else "File not found."
-                    )
+                    if file_path != root and root in file_path.parents and file_path.is_file():
+                        raw = file_path.read_text(encoding="utf-8")
+                    else:
+                        raw = "File not found."
                     redacted, _ = p_mod.redact_secrets(raw)
                     tool_output = out_handler.handle(redacted, label=rel_path).text
                 messages.append(

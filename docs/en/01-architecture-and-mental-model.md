@@ -140,7 +140,7 @@ class MiniHarnessAgent:
 
 Three subtle integration details make the whole system behave like a real runtime instead of six disconnected demos:
 
-1. **Cross-primitive state coupling (`05` + file edits):** `agent.record_file_edit("src/billing/store.py")` clears `self.failure_counts` so a valid post-patch `pytest` re-run is never blocked by the circuit breaker.
+1. **Cross-primitive state coupling (`05` + file edits):** `agent.record_file_edit("src/billing/store.py")` calls `self.loop_breaker.reset_failure_counts()` so a valid post-patch `pytest` re-run is never blocked by the circuit breaker while preserving cumulative token budget.
 2. **Spill handle inside compaction (`03` + `01`):** Only the bounded preview (carrying `handle=spill_aef24ec6440d` and `next_cursor=MjA`) enters history, preventing one 27 KB test log from forcing premature eviction of user constraints.
 3. **Redaction before model sight (`06` + `01`):** Secret redaction (`OPENAI_API_KEY=[REDACTED_SECRET]`) executes *before* tool output is appended to `h_messages`, ensuring leaked credentials never enter history or compaction checkpoints.
 
