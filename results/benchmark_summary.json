@@ -1,0 +1,88 @@
+{
+  "version": "0.1.0",
+  "mode": "offline_deterministic_replay",
+  "generated_at_utc": "2026-12-23T11:47:25+00:00",
+  "primitives": {
+    "01_context_compaction": {
+      "naive": {
+        "final_tokens": 968,
+        "dropped_messages": 14,
+        "constraint_recall": 0.0,
+        "file_recall": 0.2,
+        "error_recall": 0.0,
+        "overall_anchor_recall": 0.1,
+        "cache_prefix_reuse_ratio": 0.0087,
+        "prefix_invalidations": 19
+      },
+      "hardened": {
+        "final_tokens": 1149,
+        "dropped_messages": 15,
+        "constraint_recall": 1.0,
+        "file_recall": 1.0,
+        "error_recall": 1.0,
+        "overall_anchor_recall": 1.0,
+        "cache_prefix_reuse_ratio": 0.2557,
+        "prefix_invalidations": 0,
+        "pre_compact_hook_calls": 13,
+        "active_skills_retained": [
+          "safe-refactor"
+        ]
+      },
+      "delta": {
+        "anchor_recall_pp": 90.0,
+        "final_tokens_pct": 18.7,
+        "cache_reuse_pp": 24.7
+      }
+    },
+    "02_lazy_tool_schema": {
+      "catalog_size": 41,
+      "turns": 6,
+      "naive": {
+        "cumulative_schema_tokens": 61152,
+        "avg_loaded_tools": 40.5,
+        "max_loaded_tools": 41,
+        "cache_prefix_reuse_ratio": 0.8313,
+        "prefix_invalidations": 1
+      },
+      "hardened": {
+        "cumulative_schema_tokens": 16832,
+        "avg_loaded_tools": 11.0,
+        "max_loaded_tools": 16,
+        "dynamic_tool_discovered": true,
+        "cache_prefix_reuse_ratio": 0.7523,
+        "prefix_invalidations": 0
+      },
+      "delta": {
+        "schema_tokens_pct": -72.48,
+        "cache_reuse_pp": -7.9
+      }
+    },
+    "03_output_pagination": {
+      "cases": 2,
+      "naive": {
+        "total_raw_bytes": 58493,
+        "total_raw_lines": 757,
+        "total_initial_tokens": 22279,
+        "tail_errors_retained": 2
+      },
+      "naive_silent_trunc": {
+        "max_bytes": 10240,
+        "tail_errors_retained": 0,
+        "truncation_disclosed": false
+      },
+      "hardened": {
+        "total_preview_bytes": 7115,
+        "total_initial_tokens": 2765,
+        "tail_errors_retained": 2,
+        "spilled_artifacts": 2,
+        "middle_needles_recovered": 2,
+        "pagination_reads_to_locate": 7,
+        "truncation_disclosed": true
+      },
+      "delta": {
+        "initial_tokens_pct": -87.59,
+        "preview_bytes_pct": -87.84
+      }
+    }
+  }
+}

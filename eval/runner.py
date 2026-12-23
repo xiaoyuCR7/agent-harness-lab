@@ -1,0 +1,290 @@
+"""Unified offline deterministic replay ablation runner (+ optional --live stub)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from eval.metrics import LiveProviderAdapter, pct_delta, recall_ratio
+from eval.report import write_reports
+from primitives import load_primitive
+from primitives._common import CachePrefixTracker
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+FIXTURES_DIR = ROOT_DIR / "fixtures"
+
+
+def run_compaction_ablation() -> dict[str, Any]:
+    fixture = json.loads((FIXTURES_DIR / "refactoring_session.json").read_text(encoding="utf-8"))
+    naive_mod = load_primitive("01_context_compaction", "naive")
+    hard_mod = load_primitive("01_context_compaction", "hardened")
+
+    hook_calls: list[dict[str, Any]] = []
+
+    def _on_pre_compact(event: dict[str, Any]) -> dict[str, Any]:
+        hook_calls.append(event)
+        return {"saved": True}
+
+    naive_comp = naive_mod.NaiveCompactor(
+        system_prompt=fixture["system_prompt"],
+        token_budget=fixture["token_budget"],
+        keep_last_n=fixture["keep_last_n"],
+    )
+    hard_comp = hard_mod.HardenedCompactor(
+        system_prompt=fixture["system_prompt"],
+        token_budget=fixture["token_budget"],
+        keep_last_n=fixture["keep_last_n"],
+        pre_compact_hook=_on_pre_compact,
+    )
+
+    naive_cache = CachePrefixTracker()
+    hard_cache = CachePrefixTracker()
+    messages = fixture["messages"]
+    meta_seq = fixture["turn_metadata_sequence"]
+
+    last_naive = None
+    last_hard = None
+    for idx in range(1, len(messages) + 1):
+        window = messages[:idx]
+        meta = meta_seq[idx - 1]
+        last_naive = naive_comp.compact(window, turn_metadata=meta)
+        last_hard = hard_comp.compact(window, turn_metadata=meta)
+        n_prefix, n_dyn = last_naive.to_cache_parts()
+        h_prefix, h_dyn = last_hard.to_cache_parts()
+        naive_cache.record(idx, n_prefix, n_dyn)
+        hard_cache.record(idx, h_prefix, h_dyn)
+
+    assert last_naive is not None and last_hard is not None
+    all_markers = (
+        fixture["required_constraint_markers"]
+        + fixture["required_file_markers"]
+        + fixture["required_open_error_markers"]
+    )
+    naive_text = last_naive.render_text()
+    hard_text = last_hard.render_text()
+
+    n_overall = recall_ratio(naive_text, all_markers)
+    h_overall = recall_ratio(hard_text, all_markers)
+    return {
+        "naive": {
+            "final_tokens": last_naive.total_tokens,
+            "dropped_messages": last_naive.dropped_count,
+            "constraint_recall": recall_ratio(naive_text, fixture["required_constraint_markers"]),
+            "file_recall": recall_ratio(naive_text, fixture["required_file_markers"]),
+            "error_recall": recall_ratio(naive_text, fixture["required_open_error_markers"]),
+            "overall_anchor_recall": n_overall,
+            "cache_prefix_reuse_ratio": naive_cache.prefix_reuse_ratio,
+            "prefix_invalidations": naive_cache.invalidations,
+        },
+        "hardened": {
+            "final_tokens": last_hard.total_tokens,
+            "dropped_messages": last_hard.dropped_count,
+            "constraint_recall": recall_ratio(hard_text, fixture["required_constraint_markers"]),
+            "file_recall": recall_ratio(hard_text, fixture["required_file_markers"]),
+            "error_recall": recall_ratio(hard_text, fixture["required_open_error_markers"]),
+            "overall_anchor_recall": h_overall,
+            "cache_prefix_reuse_ratio": hard_cache.prefix_reuse_ratio,
+            "prefix_invalidations": hard_cache.invalidations,
+            "pre_compact_hook_calls": len(hook_calls),
+            "active_skills_retained": last_hard.anchors.active_skills,
+        },
+        "delta": {
+            "anchor_recall_pp": round((h_overall - n_overall) * 100.0, 2),
+            "final_tokens_pct": pct_delta(last_naive.total_tokens, last_hard.total_tokens),
+            "cache_reuse_pp": round(
+                (hard_cache.prefix_reuse_ratio - naive_cache.prefix_reuse_ratio) * 100.0, 2
+            ),
+        },
+    }
+
+
+def run_lazy_tool_schema_ablation() -> dict[str, Any]:
+    fixture = json.loads((FIXTURES_DIR / "tool_catalog_40.json").read_text(encoding="utf-8"))
+    naive_mod = load_primitive("02_lazy_tool_schema", "naive")
+    hard_mod = load_primitive("02_lazy_tool_schema", "hardened")
+
+    naive_reg = naive_mod.NaiveToolRegistry(fixture["tools"])
+    hard_reg = hard_mod.HardenedToolRegistry(
+        tools=fixture["tools"],
+        pinned_names=set(fixture["pinned_names"]),
+        default_limit=3,
+    )
+
+    naive_cache = CachePrefixTracker()
+    hard_cache = CachePrefixTracker()
+    naive_schema_total = 0
+    hard_schema_total = 0
+    naive_loaded_counts: list[int] = []
+    hard_loaded_counts: list[int] = []
+    dynamic_discovered = False
+
+    for turn_idx, turn in enumerate(fixture["turns"], start=1):
+        if turn_idx == fixture["dynamic_register_turn"]:
+            naive_reg.register_dynamic_tool(fixture["dynamic_tool"])
+            hard_reg.register_dynamic_tool(fixture["dynamic_tool"])
+
+        n_turn = naive_reg.build_turn_payload(turn["user_query"])
+        h_turn = hard_reg.build_turn_payload(turn["user_query"], search_query=turn["search_query"])
+
+        if fixture["dynamic_tool"]["name"] in h_turn.discovered_this_turn:
+            dynamic_discovered = True
+
+        naive_schema_total += n_turn.schema_tokens
+        hard_schema_total += h_turn.schema_tokens
+        naive_loaded_counts.append(len(n_turn.loaded_tool_names))
+        hard_loaded_counts.append(len(h_turn.loaded_tool_names))
+
+        naive_cache.record(turn_idx, n_turn.static_tools_json, n_turn.dynamic_context)
+        hard_cache.record(turn_idx, h_turn.static_tools_json, h_turn.dynamic_context)
+
+    return {
+        "catalog_size": len(fixture["tools"]) + 1,
+        "turns": len(fixture["turns"]),
+        "naive": {
+            "cumulative_schema_tokens": naive_schema_total,
+            "avg_loaded_tools": round(sum(naive_loaded_counts) / len(naive_loaded_counts), 2),
+            "max_loaded_tools": max(naive_loaded_counts),
+            "cache_prefix_reuse_ratio": naive_cache.prefix_reuse_ratio,
+            "prefix_invalidations": naive_cache.invalidations,
+        },
+        "hardened": {
+            "cumulative_schema_tokens": hard_schema_total,
+            "avg_loaded_tools": round(sum(hard_loaded_counts) / len(hard_loaded_counts), 2),
+            "max_loaded_tools": max(hard_loaded_counts),
+            "dynamic_tool_discovered": dynamic_discovered,
+            "cache_prefix_reuse_ratio": hard_cache.prefix_reuse_ratio,
+            "prefix_invalidations": hard_cache.invalidations,
+        },
+        "delta": {
+            "schema_tokens_pct": pct_delta(naive_schema_total, hard_schema_total),
+            "cache_reuse_pp": round(
+                (hard_cache.prefix_reuse_ratio - naive_cache.prefix_reuse_ratio) * 100.0, 2
+            ),
+        },
+    }
+
+
+def run_output_pagination_ablation() -> dict[str, Any]:
+    fixture = json.loads((FIXTURES_DIR / "build_test_logs.json").read_text(encoding="utf-8"))
+    naive_mod = load_primitive("03_output_pagination", "naive")
+    hard_mod = load_primitive("03_output_pagination", "hardened")
+
+    naive_handler = naive_mod.NaiveOutputHandler()
+    raw_bytes_total = 0
+    raw_lines_total = 0
+    naive_tokens_total = 0
+    silent_tail_retained = 0
+    hard_preview_bytes = 0
+    hard_tokens_total = 0
+    hard_tail_retained = 0
+    spilled_count = 0
+    middle_needles_recovered = 0
+    pagination_reads = 0
+
+    with tempfile.TemporaryDirectory(prefix="ahl_bench_spill_") as tmp_dir:
+        hard_handler = hard_mod.HardenedOutputHandler(spill_dir=tmp_dir)
+        for case in fixture["cases"]:
+            output = case["output"]
+            n_raw = naive_handler.handle(output)
+            n_silent = naive_handler.handle(output, silent_max_bytes=10_240)
+            h_res = hard_handler.handle(output, label=case["name"])
+
+            raw_bytes_total += n_raw.total_bytes
+            raw_lines_total += n_raw.total_lines
+            naive_tokens_total += n_raw.tokens
+            if case["tail_must_contain"] in n_silent.text:
+                silent_tail_retained += 1
+
+            hard_preview_bytes += h_res.returned_bytes
+            hard_tokens_total += h_res.tokens
+            if case["tail_must_contain"] in h_res.text:
+                hard_tail_retained += 1
+            if h_res.handle_id is not None:
+                spilled_count += 1
+                # Walk cursor pages until middle needle is found.
+                cursor = h_res.next_cursor
+                found = case["middle_needle"] in h_res.text
+                while not found and cursor is not None:
+                    page = hard_handler.read_page(h_res.handle_id, cursor=cursor, limit_lines=60)
+                    pagination_reads += 1
+                    if case["middle_needle"] in page.text:
+                        found = True
+                    cursor = page.next_cursor
+                if found:
+                    middle_needles_recovered += 1
+
+    return {
+        "cases": len(fixture["cases"]),
+        "naive": {
+            "total_raw_bytes": raw_bytes_total,
+            "total_raw_lines": raw_lines_total,
+            "total_initial_tokens": naive_tokens_total,
+            "tail_errors_retained": len(fixture["cases"]),
+        },
+        "naive_silent_trunc": {
+            "max_bytes": 10_240,
+            "tail_errors_retained": silent_tail_retained,
+            "truncation_disclosed": False,
+        },
+        "hardened": {
+            "total_preview_bytes": hard_preview_bytes,
+            "total_initial_tokens": hard_tokens_total,
+            "tail_errors_retained": hard_tail_retained,
+            "spilled_artifacts": spilled_count,
+            "middle_needles_recovered": middle_needles_recovered,
+            "pagination_reads_to_locate": pagination_reads,
+            "truncation_disclosed": True,
+        },
+        "delta": {
+            "initial_tokens_pct": pct_delta(naive_tokens_total, hard_tokens_total),
+            "preview_bytes_pct": pct_delta(raw_bytes_total, hard_preview_bytes),
+        },
+    }
+
+
+def run_all() -> dict[str, Any]:
+    return {
+        "version": "0.1.0",
+        "mode": "offline_deterministic_replay",
+        "generated_at_utc": datetime.now(UTC).replace(microsecond=0).isoformat(),
+        "primitives": {
+            "01_context_compaction": run_compaction_ablation(),
+            "02_lazy_tool_schema": run_lazy_tool_schema_ablation(),
+            "03_output_pagination": run_output_pagination_ablation(),
+        },
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Run Agent Harness Lab ablations.")
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=ROOT_DIR / "results",
+        help="Output directory for benchmark JSON, Markdown table, and SVG chart.",
+    )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Invoke the optional live-provider adapter stub (requires API key & --model).",
+    )
+    parser.add_argument("--model", type=str, default=None, help="Model ID for --live mode.")
+    args = parser.parse_args(argv)
+
+    if args.live:
+        adapter = LiveProviderAdapter(model=args.model)
+        adapter.complete("Ping")
+        return 0
+
+    summary = run_all()
+    write_reports(summary, args.output_dir)
+    print(f"Wrote ablation reports to {args.output_dir}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
