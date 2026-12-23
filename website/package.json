@@ -1,0 +1,14 @@
+{
+  "name": "agent-harness-lab-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "docs:stage": "python3 ../scripts/build_site_content.py",
+    "docs:dev": "python3 ../scripts/build_site_content.py && vitepress dev .",
+    "docs:build": "python3 ../scripts/build_site_content.py && vitepress build .",
+    "docs:preview": "vitepress preview ."
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.3"
+  }
+}

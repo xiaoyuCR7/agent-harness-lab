@@ -39,3 +39,4 @@ addopts = "-ra"
 [tool.ruff.lint.per-file-ignores]
 "eval/report.py" = ["E501"]
 "scripts/generate_assets.py" = ["E501"]
+"scripts/build_site_content.py" = ["E501"]

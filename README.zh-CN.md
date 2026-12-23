@@ -7,10 +7,13 @@
 ![Zero Framework](https://img.shields.io/badge/dependencies-stdlib%20only-blue)
 ![Offline Reproducible](https://img.shields.io/badge/benchmarks-offline%20deterministic-orange)
 [![CI](https://github.com/xiaoyuCR7/agent-harness-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaoyuCR7/agent-harness-lab/actions/workflows/ci.yml)
+[![Docs Site](https://img.shields.io/badge/docs-GitHub%20Pages-14b8a6)](https://xiaoyucr7.github.io/agent-harness-lab/zh-CN/)
 
 > **模型是司机，Harness 是汽车。**
 
 零框架依赖的 Python 3.11+ **Agent Harness 原语库**、串联全部 6 个原语的**可运行迷你 Agent**（`examples/mini_harness_agent.py`）、可复现的**离线确定性回放消融基准**，以及**深度中英双语工程教程**——**无需任何 API Key**，1 秒即可在本地跑通全套演示。
+
+📖 **在线阅读：** [中文教程站](https://xiaoyucr7.github.io/agent-harness-lab/zh-CN/) · [English Site](https://xiaoyucr7.github.io/agent-harness-lab/) —— 支持全文搜索、深色模式、侧边栏导航与一键中英切换。
 
 ![Agent Harness Lab — Naive vs Hardened 终端对照演示](assets/demo_comparison.gif)
 

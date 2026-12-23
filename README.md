@@ -7,10 +7,13 @@ English | [简体中文](README.zh-CN.md)
 ![Zero Framework](https://img.shields.io/badge/dependencies-stdlib%20only-blue)
 ![Offline Reproducible](https://img.shields.io/badge/benchmarks-offline%20deterministic-orange)
 [![CI](https://github.com/xiaoyuCR7/agent-harness-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaoyuCR7/agent-harness-lab/actions/workflows/ci.yml)
+[![Docs Site](https://img.shields.io/badge/docs-GitHub%20Pages-14b8a6)](https://xiaoyucr7.github.io/agent-harness-lab/)
 
 > **The model is the driver. The harness is the vehicle.**
 
 Zero-framework Python 3.11+ **Agent Harness primitives**, an **integrated 6-primitive mini agent** (`examples/mini_harness_agent.py`), reproducible **offline deterministic replay ablations**, and a **deep-dive bilingual engineering tutorial series** — runnable locally in **1 second with zero API keys**.
+
+📖 **Read online:** [Bilingual Tutorial Site (EN)](https://xiaoyucr7.github.io/agent-harness-lab/) · [简体中文站](https://xiaoyucr7.github.io/agent-harness-lab/zh-CN/) — full-text search, dark mode, sidebar navigation, and one-click language switch.
 
 ![Agent Harness Lab — Side-by-side Naive vs Hardened Terminal Demo](assets/demo_comparison.gif)
 

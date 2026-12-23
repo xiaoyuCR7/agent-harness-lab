@@ -17,3 +17,9 @@ fixtures/build_test_logs.json
 fixtures/subagent_tasks.json
 fixtures/loop_trace.json
 fixtures/sandbox_calls.json
+
+# VitePress docs site build artifacts
+website/node_modules/
+website/src/
+website/.vitepress/cache/
+website/.vitepress/dist/

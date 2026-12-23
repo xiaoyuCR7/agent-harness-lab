@@ -5,3 +5,4 @@ results/** linguist-generated=true
 assets/** linguist-generated=true
 *.md linguist-documentation
 *.svg linguist-generated=true
+website/** linguist-documentation
