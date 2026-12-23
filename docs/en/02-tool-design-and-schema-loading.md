@@ -18,6 +18,10 @@ Hardened (Deferred + Append-Only):
   <---------- FROZEN STATIC PREFIX ----------> | <------ DYNAMIC SUFFIX -------->
 ```
 
+> **Important API nuance (`defer_loading: true`):** In [Anthropic's Tool Search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool) (`tool_search_tool_regex_20251119` and `tool_search_tool_bm25_20251119`), `defer_loading: true` keeps deferred schemas out of the **model context window**, *not* out of the HTTP request payload. You still transmit tool definitions in the `tools` array (up to 10,000 deferred tools; default `limit` is `5`; keep 3–5 frequent tools non-deferred; at least one tool must stay non-deferred; `defer_loading: true` cannot carry `cache_control`). OpenAI's Responses API also provides `tool_search` with `defer_loading: true` on GPT-5.4+ ([Scalekit, Oct 29, 2026](https://www.scalekit.com/blog/tool-search-ai-agents)).
+
+In Claude Code, keeping the initial tool list intact when tools are deferred also ensures mid-session MCP server connects/disconnects do not invalidate the cached prefix ([prompt caching docs](https://code.claude.com/docs/en/prompt-caching)).
+
 ## Designing Atomic, Idempotent Tools
 
 1. **Sharp, single-purpose contracts:** Prefer `git_diff(target)` and `db_inspect_schema(table)` over a monolithic `run_everything(mode, blob)`.
@@ -28,21 +32,25 @@ Hardened (Deferred + Append-Only):
 
 | Dimension | Eager Full Catalog | Deferred (`tool_search`) |
 | :--- | :--- | :--- |
-| Initial token footprint | High (scales linearly with catalog) | Minimal (only `tool_search` + pinned core) |
+| Model context token footprint | High (scales linearly with catalog) | Minimal (only `tool_search` + pinned core) |
 | Extra search round-trip | None | One discovery step when a new domain is needed |
 | Mid-session server addition | Invalidates static prefix | Zero prefix invalidation (append-only suffix) |
-| Cache-prefix reuse ratio | Can appear *higher* (large static blob) | Lower ratio on small turns, far fewer total tokens |
+| Cache-prefix reuse ratio | Can appear *higher* (`83.1%` in our bench) | Slightly lower ratio (`75.2%`), **72.5% fewer total tokens** |
+
+## When NOT to Use Deferred Discovery
+
+Skip `tool_search` when your agent has **fewer than ~8–10 small tools** that are needed on almost every turn: the extra discovery turn adds latency and reasoning overhead with little token savings.
 
 ## Reference Primitive
 
-- Runnable comparison: [`primitives/02_lazy_tool_schema/`](../../primitives/02_lazy_tool_schema/) (`naive.py` vs. `hardened.py`).
+- Runnable comparison: [`primitives/02_lazy_tool_schema/`](../../primitives/02_lazy_tool_schema/) (`NaiveToolRegistry` vs. `HardenedToolRegistry`).
 
 ## Practical Checklist
 
 - [ ] Sort tool JSON keys deterministically (`sort_keys=True`) before serialization.
-- [ ] Pin only the 1–3 highest-frequency tools in the frozen prefix alongside `tool_search`.
+- [ ] Pin only the 3–5 highest-frequency tools in the frozen prefix alongside `tool_search`.
 - [ ] Support both natural-language (`bm25`) and exact (`regex`) discovery with bounded `limit`.
-- [ ] Report both **total cumulative schema tokens** and **prefix invalidation count** in benchmarks.
+- [ ] Report both **total cumulative schema tokens** and **prefix invalidation count** in benchmarks (never reuse ratio alone).
 
 ---
 **Prev:** [← 01 — Architecture & Mental Model](01-architecture-and-mental-model.md) | **Next:** [03 — Context & Memory Engineering →](03-context-and-memory-engineering.md)

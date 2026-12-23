@@ -4,7 +4,7 @@ English | [简体中文](../zh-CN/04-subagents-async-and-isolation.md)
 
 ## Core Problem & Failure Mode
 
-Running exploratory searches, test debugging, and multi-file audits inside a single shared conversation thread causes **context contamination**: noisy dead-end tool outputs remain in the parent context forever, inflating costs on every subsequent turn.
+Running exploratory searches, test debugging, and multi-file audits inside a single shared conversation thread causes **context contamination**: noisy dead-end tool outputs stay in the parent context forever, inflating costs on every subsequent turn.
 
 ## Architecture: Isolated Child Stacks + Worktree Isolation
 
@@ -16,12 +16,14 @@ Parent Thread (Frozen System Prefix + Goal + Constraints)
    +--> Subagent C (ephemeral stack, worktree: wt-http-03) ---> handoff JSON (bounded)
    |
    v
-Parent synthesizes 3 compact handoff packets (raw exploration noise discarded)
+Parent synthesizes 3 compact handoff packets (4,128 raw child tokens discarded)
 ```
+
+In our offline benchmark (`04_subagent_isolation`), parent context drops from `5,232` to `638` tokens (`-87.8%`), messages drop from `40` to `4`, prefix invalidations drop from `2` to `0`, and parent prefix reuse rises from `0.8%` to `54.0%` while retaining `100%` of goal/constraint markers.
 
 ## The Structured Handoff Contract
 
-Every subagent should return a fixed, bounded schema instead of free-form prose:
+Every subagent should return a fixed, bounded schema (`SubagentHandoff` in `primitives/04_subagent_isolation/hardened.py`) instead of free-form prose:
 
 - `task`: concise subtask identifier
 - `status`: `"ok" | "partial" | "blocked"`
@@ -36,10 +38,16 @@ Every subagent should return a fixed, bounded schema instead of free-form prose:
 - **Read-only fan-out:** Parallelize independent repo scans safely inside separate subagent stacks.
 - **Write isolation:** Assign each parallel coding subagent its own `git worktree` so concurrent edits never collide on working-tree files or git index locks.
 - **Async completion notifications:** Emit a single compact status packet when background jobs complete rather than polling raw logs inside the parent loop.
+- **TTL awareness:** In Claude Code, subagents default to a **5m** prompt-cache TTL (vs. **1h** for main conversations on included subscription usage; [prompt caching docs](https://code.claude.com/docs/en/prompt-caching)).
+
+## When NOT to Use Subagents
+
+- **Tightly coupled sequential edits** where step 2 needs full line-by-line awareness of step 1's reasoning: handoff summaries lose subtle nuance.
+- **Tiny single-file lookups:** Spinning up a child stack costs an extra system-prompt call. Minimalist harnesses like [Pi](https://github.com/earendil-works/pi) intentionally omit built-in subagents by default for this reason.
 
 ## Reference Primitive
 
-- Runnable comparison: [`primitives/04_subagent_isolation/`](../../primitives/04_subagent_isolation/) (`naive.py` vs. `hardened.py`).
+- Runnable comparison: [`primitives/04_subagent_isolation/`](../../primitives/04_subagent_isolation/) (`NaiveSingleThreadRunner` vs. `IsolatedSubagentRunner`).
 
 ## Practical Checklist
 

@@ -4,7 +4,7 @@ English | [简体中文](../zh-CN/01-architecture-and-mental-model.md)
 
 ## Core Problem & Failure Mode
 
-Engineering teams routinely attribute coding-agent failures to "the model isn't smart enough," when the real culprit is the surrounding harness. As documented in *The Scaffold Effect in Coding Agents* ([arXiv:2607.22585](https://arxiv.org/abs/2607.22585), Jun 2026), holding model weights fixed across three harnesses produced a **40× gap in tokens per solved task** while paired within-model pass rates stayed within **0–8 pp**.
+Engineering teams routinely attribute coding-agent failures to "the model isn't smart enough," when the real culprit is the surrounding harness. In *The Scaffold Effect in Coding Agents: Harness Choice as a Hidden Variable in Coding-Agent Evaluation* ([Vats & Golev, arXiv:2607.22585](https://arxiv.org/abs/2607.22585), Jun 8, 2026), holding model weights fixed across 300 trials (3 harnesses × 2 models × 50 Terminal-Bench Pro tasks) produced a **40× gap in tokens per solved task** while paired within-model pass rates stayed within **0–8 pp**. In **Terminal-Bench 2.0** (Merrill et al., 2026, cited in the paper), Claude Opus 4.5 scored **52.1% vs. 57.8% (+5.7 pp)** while consuming **256.9M vs. 3.9M input tokens (65×)**.
 
 ## The Three Nested Loops
 
@@ -23,26 +23,38 @@ Engineering teams routinely attribute coding-agent failures to "the model isn't 
 +-----------------------------------------------------------------------+
 ```
 
+- **Inner Loop:** One model call, tool policy check, execution, and bounded result formatting.
+- **Outer Loop:** Multi-turn state—compaction, subagent delegation, retries, budgets, and git worktrees.
+- **Meta Loop:** Measuring whether harness changes actually help via offline replay and production telemetry.
+
 ## Lifecycle Events & Enforcement Points
 
-Production late-2026 harnesses expose deterministic lifecycle hooks instead of relying on prompt wording alone:
+Production late-2026 harnesses expose deterministic lifecycle hooks instead of relying on prompt wording alone. Note that **exact hook names differ across products**:
 
-| Lifecycle Hook | Primary Purpose | Example Production Pattern |
-| :--- | :--- | :--- |
-| `SessionStart` | Load frozen system prompt, pinned tools, workspace root | Keep volatile timestamps out of prefix |
-| `PreToolUse` | Validate paths, classify commands, enforce budgets | Exit-code-style `deny` with actionable reason |
-| `PostToolUse` | Redact secrets, bound oversized output, spill to disk | Return `spill_<hash>` handle + head/tail preview |
-| `PreCompact` / `PreCompress` | Save durable anchors before history eviction | Snapshot constraints, modified files, open errors |
-| `Stop` | Verify test gates / handoff contracts before exiting | Prevent premature "done" without verification |
+| Concept | Claude Code | Gemini CLI ([docs](https://geminicli.com/docs/hooks/reference/)) | Primary Purpose |
+| :--- | :--- | :--- | :--- |
+| Session bootstrap | `SessionStart` | `SessionStart` | Load frozen system prompt, pinned tools, workspace root |
+| Before tool execution | `PreToolUse` | `BeforeTool` | Validate paths, classify commands, enforce budgets (exit code `2` blocks in Gemini CLI) |
+| After tool execution | `PostToolUse` | `AfterTool` | Redact secrets, bound oversized output, spill to disk |
+| Before compaction | `PreCompact` | `PreCompress` *(advisory only)* | Snapshot constraints, modified files, open errors (cannot block compression in Gemini CLI) |
+| Turn / session stop | `Stop` | `AfterAgent` / `SessionEnd` | Verify test gates and handoff contracts before exiting |
+
+> **Doc note:** Gemini CLI's hook reference was updated Dec 9, 2026 (unpaid tier / Google One users migrated to Antigravity CLI on Jun 18, 2026).
 
 ## Late-2026 Product Landscape Synthesis
 
-- **Claude Code**: Layer-ordered prompt caching, `tool_search` (`bm25`/`regex`) with `defer_loading: true`, 5m/1h TTLs.
-- **OpenAI Codex CLI**: `AGENTS.md` instruction layer, shell-layer sandboxing, `10 KiB` / `256 lines` head/tail output cap.
-- **Gemini CLI**: JSON stdin/stdout hook lifecycle with exit-code `2` blocking and dedicated `PreCompress` hook.
-- **DeepSeek Harness (`dsh`)**: Cordis "everything is a plugin" spatiotemporal composability.
-- **Cursor**: Spill-to-file for large MCP tool responses with explicit truncation markers.
-- **OpenCode / Pi / Hermes Agent**: Portable skill directories, minimal composable cores, and held-out self-evolution checks.
+- **Claude Code** ([prompt caching](https://code.claude.com/docs/en/prompt-caching), [tool search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool)): Layer-ordered prompt caching (`System prompt` → `Project context` → `Conversation`). TTL depends on billing bucket: **1h** for main conversations on Claude subscription included usage; **5m** default on API key, cloud provider, overage credits, and subagents. Supports `tool_search` (`bm25`/`regex`) with `defer_loading: true`.
+- **OpenAI Codex CLI** ([`openai/codex#6426`](https://github.com/openai/codex/issues/6426)): `AGENTS.md` instruction layer, shell-layer sandboxing, and **256 lines OR 10 KiB** truncation cap (whichever hits first), retaining first 128 + last 128 lines.
+- **Gemini CLI** ([hooks reference](https://geminicli.com/docs/hooks/reference/)): JSON stdin/stdout hooks with exit code `2` blocking (`stderr` sent as rejection reason) and asynchronous advisory-only `PreCompress`.
+- **DeepSeek Harness (`dsh`)** ([GitHub](https://github.com/deepseek-ai/deepseek-harness)): Developer preview (`v0.3.0-rc.x`), TypeScript + **Cordis** ("Everything is a Plugin") spatiotemporal composability.
+- **Cursor** ([staff post](https://forum.cursor.com/t/cursor-truncates-mcp-tool-responses/168384), Aug 14, 2026): Large MCP tool responses are saved to a workspace file with a pointer returned; long tool descriptions get explicit `... [truncated]` markers.
+- **OpenCode / Active Skill Ledger** ([post](https://samsaccone.com/posts/when-memories-fade-skills-after-compaction.html), Oct 17, 2026): Preserves a compact `<active_skills>` preamble across compaction checkpoints so low-thinking models re-read active skills instead of guessing.
+- **Pi** ([GitHub](https://github.com/earendil-works/pi)): Minimal extensible coding-agent harness that intentionally omits built-in subagents, plan mode, and a built-in permission system (recommends external container/micro-VM isolation such as Docker, Gondolin, or OpenShell).
+- **NousResearch/hermes-agent** ([GitHub](https://github.com/nousresearch/hermes-agent)): Companion `hermes-agent-self-evolution` toolkit evolves skills, tool descriptions, and prompts against held-out tasks and regression checks.
+
+## When NOT to Over-Engineer the Harness
+
+For a one-shot script, a single-turn Q&A helper, or a fixed 2-tool workflow, heavy orchestration (subagents, `tool_search`, multi-round compaction) adds complexity and debugging surface without meaningful savings. Start with clean outputs and strict tool boundaries, and add primitives only when measurements show context bloat, cache churn, or loop failures.
 
 ## Reference Primitives
 
@@ -50,7 +62,7 @@ Production late-2026 harnesses expose deterministic lifecycle hooks instead of r
 
 ## Practical Checklist
 
-- [ ] Treat **Model + Harness** as the unit of evaluation, never model name alone.
+- [ ] Treat **Model + Harness** as the unit of evaluation, never the model name alone.
 - [ ] Keep mechanics (timeouts, truncation, permissions) in deterministic code, not system-prompt prose.
 - [ ] Separate static prefix layers from dynamic per-turn suffixes from day one.
 - [ ] Record structured lifecycle events so every turn can be replayed offline.

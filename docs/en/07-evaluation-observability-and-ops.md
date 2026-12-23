@@ -25,11 +25,12 @@ Recorded Fixtures (cassettes)
 
 ## Token Deduplication & Honest Metrics
 
-- Separate **total tokens sent**, **cached prefix tokens**, and **uncached new tokens**. Never report a higher *cache hit ratio* as a win when total tokens tripled.
+- Separate **total tokens sent**, **cached prefix tokens**, and **uncached new tokens**. Never report a higher *cache hit ratio* as a win when total tokens tripled (see `02_lazy_tool_schema`: `83.1% → 75.2%` ratio alongside `-72.5%` total tokens).
 - Track **both sides** of every trade-off:
-  - Compaction: anchor recall **vs.** final checkpoint token overhead.
-  - Lazy tool schema: cumulative tokens **vs.** search round-trips and prefix reuse ratio.
-  - Permission sandbox: unsafe calls blocked **vs.** safe-command false positives.
+  - Compaction (`01`): anchor recall (`10.0% → 100.0%`) **vs.** final checkpoint token overhead (`968 → 1,149`).
+  - Lazy tool schema (`02`): cumulative tokens (`61,152 → 16,832`) **vs.** search round-trips and prefix reuse ratio.
+  - Permission sandbox (`06`): unsafe calls blocked (`0/7 → 7/7`) **vs.** safe-command false positives (`0/5`).
+- Understand the boundary between offline deterministic replay and live LLM evals: offline replay verifies *harness mechanics* with zero API cost, whereas live evals (via `LiveProviderAdapter` in `eval/metrics.py`) verify *model behavior and real billing*.
 
 ## Production Failure Taxonomy
 
@@ -41,6 +42,10 @@ Recorded Fixtures (cassettes)
 | Context bloat | Subtask logs dumped into parent thread | Isolated child stacks + bounded handoff (`04`) |
 | Doom loop | Blind retries on repeated failing calls | Canonical fingerprinting + circuit breaker (`05`) |
 | Boundary escape | Prompt-only safety under injection | Fail-closed sandbox + secret redaction (`06`) |
+
+## When NOT to Trust Offline Replay Alone
+
+Never use offline deterministic replay to claim real-world task pass-rate improvements, exact dollar savings across vendors, or immunity to novel prompt injections. Treat `make bench` as your fast mechanical regression gate, then run held-out live evaluations (as in [`NousResearch/hermes-agent`](https://github.com/nousresearch/hermes-agent)'s self-evolution workflow) before shipping major changes.
 
 ## Pre-Launch Design Checklist
 
