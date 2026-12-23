@@ -2,14 +2,27 @@
 
 # 原语 04 — 子 Agent 上下文隔离（Subagent Isolation）
 
-对比**单线程上下文全量堆积**（`naive.py`）与**隔离子栈执行 + 有界结构化交接包**（`hardened.py`）。
+对比**单线程历史全量堆积**（`naive.py`：`NaiveSingleThreadRunner`）与**隔离子消息栈 + 有界结构化交接包**（`hardened.py`：`IsolatedSubagentRunner`、`SubagentHandoff`）。
 
 ## 为什么重要
 
-如果把所有探索性搜索日志、失败调试分支与子任务输出都塞进主对话线程，主上下文会迅速膨胀，后续每一轮都要反复支付噪声 Token 成本并破坏前缀稳定性。
+当探索性 grep 日志、试错分支与并行子任务输出全部堆进父线程时，父上下文迅速膨胀，后续每轮都要为噪声重复付费。
 
 ## `hardened.py` 的核心改进
 
-1. **隔离子栈：** 每个子任务在独立临时消息栈中运行，结束后丢弃中间噪声。
-2. **有界交接契约：** 仅将校验后的 `SubagentHandoff`（`task`、`status`、`summary`、`files_touched`、`open_errors`、`verification` 及可选 `worktree_id`）回传主上下文。
-3. **冻结父前缀：** 子 Agent 调用过程中主系统前缀保持不变，避免 KV-Cache 频繁重建。
+1. **隔离子栈：** 每个子任务在独立临时消息列表中执行，完成后丢弃原始探索日志（`make bench` 中隔离了 `4,128` 个原始子任务 Token）。
+2. **有界交接契约：** 仅将校验后的 `SubagentHandoff`（`task`、`status`、`summary`、`files_touched`、`open_errors`、`verification`、可选 `worktree_id`）写入父上下文。
+3. **冻结父前缀：** 子任务调用期间父系统前缀保持字节不变（前缀失效 `2 → 0`，复用率 `0.8% → 54.0%`）。
+
+## 何时不应使用
+
+极小的单文件查询，或高度耦合、需要逐行推理衔接的连续修改，不适合拆分为子 Agent。
+
+## 调用示例
+
+```python
+from primitives import load_primitive
+
+hard_mod = load_primitive("04_subagent_isolation", "hardened")
+runner = hard_mod.IsolatedSubagentRunner(system_prompt="...", goal="...")
+```

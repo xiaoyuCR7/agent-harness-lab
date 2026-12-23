@@ -2,18 +2,26 @@
 
 # 原语 01 — 上下文压缩（Context Compaction）
 
-对比**朴素滑动窗口截断**（`naive.py`）与**结构化锚点保留 + 缓存友好压缩**（`hardened.py`）。
+对比**朴素滑动窗口截尾**（`naive.py`：`NaiveCompactor`）与**结构化、保留锚点且缓存友好的压缩**（`hardened.py`：`HardenedCompactor`、`extract_anchors`、`CompactionAnchors`）。
 
 ## 为什么重要
 
-在长轮次编程会话中，直接丢弃最早的对话会静默丢失初始约束、已修改文件路径与未解决的报错。更糟的是，把易变元数据（时间戳、分支状态、请求 ID）放在系统提示词之前会导致每轮 KV-Cache 前缀全部失效。
+在多轮长编程会话中，直接截尾会静默丢弃早期约束、已修改文件路径、未解决报错和活跃技能。更糟的是，把易变元数据（时间戳、Git 分支名、请求 ID）放在系统提示词之前，会导致每一轮都击穿 KV-Cache 前缀缓存。
 
 ## `hardened.py` 的核心改进
 
-1. **冻结静态前缀：** 易变元数据追加到动态尾部，绝不插入系统提示词之前。
-2. **`PreCompact` 钩子：** 在驱逐历史轮次前触发回调（借鉴 Gemini CLI `PreCompress` 等 2026 年末 Hook 机制）。
-3. **结构化锚点提取：** 自动提取并去重硬约束、已修改文件、未解决报错与活跃技能 ID，生成紧凑的 `<compaction_checkpoint>`。
-4. **多轮持久化：** 合并历次压缩提取的锚点，避免连续压缩导致不变量逐步退化。
+1. **冻结静态前缀：** 将易变轮次元数据追加到动态后缀，而不是插入系统提示词前。
+2. **`PreCompact` 钩子：** 在驱逐历史轮次前触发回调（借鉴 2026 年末 CLI Hook 生命周期；注意 Gemini CLI 的 `PreCompress` 仅作只读通知、无法阻断压缩，见 [Gemini CLI Hooks](https://geminicli.com/docs/hooks/reference/)）。
+3. **结构化锚点提取：** 提取并去重硬约束、已修改文件、未解决报错与活跃技能 ID（参考 [Active Skill Ledger](https://samsaccone.com/posts/when-memories-fade-skills-after-compaction.html)），写入紧凑的 `<compaction_checkpoint>` 摘要头。
+4. **多轮持久化：** 将新提取的锚点与上一轮检查点合并，避免连续压缩导致规则被逐渐磨平。
+
+## 如何解读基准数据
+
+在 `make bench` 中，锚点召回率从 **10.0% → 100.0%（+90.0 pp）**，前缀失效从 **19 → 0**（复用率 `0.9% → 25.6%`）。最终 Token 略增（**968 → 1,149，`+181`**），这是保留结构化锚点所付出的可控开销，远好于静默遗忘早期约束。
+
+## 何时不应使用
+
+如果会话长度仍低于上下文预算约 50%，不要提前触发压缩，因为任何压缩都会损失部分原始细节。
 
 ## 调用示例
 
