@@ -2,7 +2,7 @@
 
 - **Version:** `0.2.0`
 - **Mode:** `offline_deterministic_replay` (zero API calls, deterministic tokenizer)
-- **Timestamp (UTC):** `2026-12-23T12:05:25+00:00`
+- **Timestamp (UTC):** `2026-12-23T13:15:34+00:00`
 - **Fixtures:** `refactoring_session.json`, `tool_catalog_40.json`, `build_test_logs.json`, `subagent_tasks.json`, `loop_trace.json`, `sandbox_calls.json`
 
 | Primitive | Primary Metric | Naive | Hardened | Change | Secondary Metric (Naive → Hardened) |
@@ -23,4 +23,4 @@
 - **05 Loop Breaker:** Stops the failing retry loop at call `3` with `2` actionable recovery hints and exponential backoff schedule `[0.5, 1.0]`.
 - **06 Permission Sandbox:** Logs `12/12` audit entries, redacts `2` secret occurrences, and produces `0` false positives on allowlisted commands.
 
-> Note: All figures above are measured directly by running `make bench` against checked-in deterministic fixtures. No live LLM accuracy or latency claims are implied.
+> Note: All figures above are measured directly by running `make bench` against deterministic fixtures in `fixtures/` (generated via `fixtures/generate_fixtures.py` plus `refactoring_session.json`). No live LLM accuracy or latency claims are implied.

@@ -48,7 +48,7 @@
 python3 -c "from eval.runner import run_subagent_isolation_ablation as f; import json; print(json.dumps(f(), indent=2))"
 ```
 
-**预期输出：**
+**预期输出（节选）：**
 
 ```json
 {
@@ -72,7 +72,7 @@ python3 -c "from eval.runner import run_subagent_isolation_ablation as f; import
 
 ## 2 分钟小实验
 
-打开 [`primitives/04_subagent_isolation/hardened.py`](../../primitives/04_subagent_isolation/hardened.py)，用 `IsolatedSubagentRunner(parent_system_prompt, goal, constraints)` 多跑一个输出长达 500 行的子任务，验证 `parent_message_count` 只增加 **1** 条交接消息。
+打开 [`primitives/04_subagent_isolation/hardened.py`](../../primitives/04_subagent_isolation/hardened.py)，用 `IsolatedSubagentRunner(parent_system_prompt, goal, constraints)` 多跑一个输出长达 500 行的子任务，验证 `len(runner.snapshot().parent_messages)`（即 `parent_message_count` 指标）只增加 **1** 条交接消息。
 
 ## 何时不应使用子 Agent
 

@@ -20,7 +20,9 @@ jobs:
         run: python -m py_compile primitives/*.py primitives/*/*.py eval/*.py fixtures/*.py tests/*.py
       - name: Lint
         run: ruff check .
-      - name: Tests
-        run: make test
+      - name: Format check
+        run: ruff format --check .
+      - name: Tests (fresh-clone fixture auto-generation)
+        run: pytest -q
       - name: Offline deterministic benchmark
         run: make bench

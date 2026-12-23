@@ -29,5 +29,8 @@
 from primitives import load_primitive
 
 hard_mod = load_primitive("02_lazy_tool_schema", "hardened")
-reg = hard_mod.HardenedToolRegistry(tools=catalog, pinned_tools=["read_file"])
+reg = hard_mod.HardenedToolRegistry(tools=catalog, pinned_names={"fs_read_file"}, default_limit=3)
 ```
+
+---
+**相关教程：** [02 — 工具设计与 Schema 加载](../../docs/zh-CN/02-tool-design-and-schema-loading.md) | **首页：** [README](../../README.zh-CN.md)

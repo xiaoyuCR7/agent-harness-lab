@@ -6,6 +6,7 @@
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Zero Framework](https://img.shields.io/badge/dependencies-stdlib%20only-blue)
 ![Offline Reproducible](https://img.shields.io/badge/benchmarks-offline%20deterministic-orange)
+[![CI](https://github.com/xiaoyuCR7/agent-harness-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaoyuCR7/agent-harness-lab/actions/workflows/ci.yml)
 
 > **模型是司机，Harness 是汽车。**
 
@@ -26,7 +27,7 @@
 ```bash
 git clone https://github.com/xiaoyuCR7/agent-harness-lab.git
 cd agent-harness-lab
-python3 -m pip install -e ".[dev]"   # 可选；核心原语仅依赖标准库
+python3 -m pip install -e ".[dev]"   # 跑 bench 可选（仅标准库）；安装 pytest 与 ruff 用于测试/lint
 make bench                           # 重新生成夹具与 results/
 make test                            # pytest -q
 make lint                            # ruff check .
@@ -43,15 +44,15 @@ Wrote ablation reports to results
 **`pytest -q` 真实终端输出：**
 
 ```text
-..............                                                           [100%]
-14 passed in 0.48s
+................                                                         [100%]
+16 passed in 0.94s
 ```
 
 如需后续接入真实大模型 API，可查看 `eval/metrics.py` 中的 `LiveProviderAdapter`（`python3 -m eval.runner --live --model <model-id>`）。离线模式绝不会访问网络。
 
 ## 离线确定性回放结果（`v0.2.0`）
 
-由 `make bench`（`mode: offline_deterministic_replay`）基于 `fixtures/` 夹具实测产出，完整数据见 [`results/benchmark_table.md`](results/benchmark_table.md) 与 [`results/benchmark_summary.json`](results/benchmark_summary.json)。
+由 `make bench`（`mode: offline_deterministic_replay`）基于 `fixtures/` 中的确定性夹具（已提交的 `refactoring_session.json` 及由 `fixtures/generate_fixtures.py` 自动生成的夹具）实测产出，完整数据见 [`results/benchmark_table.md`](results/benchmark_table.md) 与 [`results/benchmark_summary.json`](results/benchmark_summary.json)。
 
 | 原语 | 核心指标 | Naive | Hardened | 变化 | 次要指标（Naive → Hardened） |
 | :--- | :--- | ---: | ---: | ---: | :--- |
@@ -116,6 +117,10 @@ Wrote ablation reports to results
   - [OpenCode 活跃技能账本](https://samsaccone.com/posts/when-memories-fade-skills-after-compaction.html)（2026-10-17）— 跨压缩保留 `<active_skills>` 摘要头。
   - [Pi (`earendil-works/pi`)](https://github.com/earendil-works/pi) — 极简可扩展框架，默认不含内置子 Agent、Plan 模式或权限系统（建议依赖容器/微虚拟机隔离）。
   - [NousResearch/hermes-agent](https://github.com/nousresearch/hermes-agent) — 配套 `hermes-agent-self-evolution` 工具包，基于留出集持续评估技能与提示词演化。
+
+## 项目文档
+
+[ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## 许可证
 

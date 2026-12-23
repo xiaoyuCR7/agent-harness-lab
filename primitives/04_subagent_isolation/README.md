@@ -24,5 +24,12 @@ Avoid subagent isolation for small single-file lookups or tightly coupled sequen
 from primitives import load_primitive
 
 hard_mod = load_primitive("04_subagent_isolation", "hardened")
-runner = hard_mod.IsolatedSubagentRunner(system_prompt="...", goal="...")
+runner = hard_mod.IsolatedSubagentRunner(
+    parent_system_prompt="...",
+    goal="Audit auth and DB layers",
+    constraints=["No breaking API changes"],
+)
 ```
+
+---
+**Related tutorial:** [04 — Subagents, Async & Isolation](../../docs/en/04-subagents-async-and-isolation.md) | **Home:** [README](../../README.md)

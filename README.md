@@ -6,6 +6,7 @@ English | [简体中文](README.zh-CN.md)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Zero Framework](https://img.shields.io/badge/dependencies-stdlib%20only-blue)
 ![Offline Reproducible](https://img.shields.io/badge/benchmarks-offline%20deterministic-orange)
+[![CI](https://github.com/xiaoyuCR7/agent-harness-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaoyuCR7/agent-harness-lab/actions/workflows/ci.yml)
 
 > **The model is the driver. The harness is the vehicle.**
 
@@ -26,7 +27,7 @@ Zero-framework Python 3.11+ **Agent Harness primitives**, reproducible **offline
 ```bash
 git clone https://github.com/xiaoyuCR7/agent-harness-lab.git
 cd agent-harness-lab
-python3 -m pip install -e ".[dev]"   # optional; core primitives use stdlib only
+python3 -m pip install -e ".[dev]"   # optional for bench (stdlib only); installs pytest & ruff for test/lint
 make bench                           # regenerate fixtures & results/
 make test                            # pytest -q
 make lint                            # ruff check .
@@ -43,15 +44,15 @@ Wrote ablation reports to results
 **Actual output from `pytest -q`:**
 
 ```text
-..............                                                           [100%]
-14 passed in 0.48s
+................                                                         [100%]
+16 passed in 0.94s
 ```
 
 To wire a live LLM provider later, inspect `LiveProviderAdapter` in `eval/metrics.py` (`python3 -m eval.runner --live --model <model-id>`). Offline mode never touches the network.
 
 ## Offline Deterministic Replay Results (`v0.2.0`)
 
-Measured directly by `make bench` (`mode: offline_deterministic_replay`) against checked-in fixtures in `fixtures/`. See [`results/benchmark_table.md`](results/benchmark_table.md) and [`results/benchmark_summary.json`](results/benchmark_summary.json).
+Measured directly by `make bench` (`mode: offline_deterministic_replay`) against deterministic fixtures in `fixtures/` (`refactoring_session.json` plus auto-generated fixtures via `fixtures/generate_fixtures.py`). See [`results/benchmark_table.md`](results/benchmark_table.md) and [`results/benchmark_summary.json`](results/benchmark_summary.json).
 
 | Primitive | Primary Metric | Naive | Hardened | Change | Secondary Metric (Naive → Hardened) |
 | :--- | :--- | ---: | ---: | ---: | :--- |
@@ -116,6 +117,10 @@ Measured directly by `make bench` (`mode: offline_deterministic_replay`) against
   - [OpenCode Active Skill Ledger](https://samsaccone.com/posts/when-memories-fade-skills-after-compaction.html) (Oct 17, 2026) — `<active_skills>` preamble preserved across compaction checkpoints.
   - [Pi (`earendil-works/pi`)](https://github.com/earendil-works/pi) — minimal extensible harness without built-in subagents, plan mode, or permission system (recommends external container/micro-VM isolation).
   - [NousResearch/hermes-agent](https://github.com/nousresearch/hermes-agent) — self-improving agent harness with companion `hermes-agent-self-evolution` toolkit for held-out skill/prompt evolution.
+
+## Project Docs
+
+[ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## License
 

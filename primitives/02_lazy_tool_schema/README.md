@@ -29,5 +29,8 @@ Skip deferred discovery when you have fewer than ~8–10 small tools used on nea
 from primitives import load_primitive
 
 hard_mod = load_primitive("02_lazy_tool_schema", "hardened")
-reg = hard_mod.HardenedToolRegistry(tools=catalog, pinned_tools=["read_file"])
+reg = hard_mod.HardenedToolRegistry(tools=catalog, pinned_names={"fs_read_file"}, default_limit=3)
 ```
+
+---
+**Related tutorial:** [02 — Tool Design & Schema Loading](../../docs/en/02-tool-design-and-schema-loading.md) | **Home:** [README](../../README.md)

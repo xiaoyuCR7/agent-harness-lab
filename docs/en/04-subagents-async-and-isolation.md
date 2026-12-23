@@ -48,7 +48,7 @@ Every subagent should return a fixed, bounded schema (`SubagentHandoff` in [`pri
 python3 -c "from eval.runner import run_subagent_isolation_ablation as f; import json; print(json.dumps(f(), indent=2))"
 ```
 
-**Expected output:**
+**Expected output (excerpt):**
 
 ```json
 {
@@ -72,7 +72,7 @@ python3 -c "from eval.runner import run_subagent_isolation_ablation as f; import
 
 ## Try It Yourself (2-Minute Mini-Exercise)
 
-Inspect `IsolatedSubagentRunner(parent_system_prompt, goal, constraints)` in [`primitives/04_subagent_isolation/hardened.py`](../../primitives/04_subagent_isolation/hardened.py). Run it with an extra subtask whose raw output is 500 lines and verify `parent_message_count` grows by only **1** handoff message.
+Inspect `IsolatedSubagentRunner(parent_system_prompt, goal, constraints)` in [`primitives/04_subagent_isolation/hardened.py`](../../primitives/04_subagent_isolation/hardened.py). Run it with an extra subtask whose raw output is 500 lines and verify `len(runner.snapshot().parent_messages)` (the `parent_message_count` metric) grows by only **1** handoff message.
 
 ## When NOT to Use Subagents
 

@@ -88,4 +88,4 @@ Wrote ablation reports to results
 - [ ] 记录结构化生命周期事件，保证每一轮都能离线回放。
 
 ---
-**上一章：** — | **下一章：** [02 — 工具设计与 Schema 加载 →](02-tool-design-and-schema-loading.md)
+**首页：** [README](../../README.zh-CN.md) | **下一章：** [02 — 工具设计与 Schema 加载 →](02-tool-design-and-schema-loading.md)

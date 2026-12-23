@@ -47,7 +47,7 @@
 python3 -c "from eval.runner import run_loop_breaker_ablation as f; import json; print(json.dumps(f(), indent=2))"
 ```
 
-**预期输出：**
+**预期输出（节选）：**
 
 ```json
 {
@@ -80,7 +80,7 @@ python3 -c "from eval.runner import run_loop_breaker_ablation as f; import json;
 
 ## 2 分钟小实验
 
-从 [`primitives/05_loop_breaker/hardened.py`](../../primitives/05_loop_breaker/hardened.py) 构造 `LoopBreaker(max_identical_failures=3, token_budget=2000, base_backoff_sec=0.25, max_backoff_sec=4.0)`。观察把 `max_identical_failures` 从 `2` 改成 `3` 后，`backoff_schedule_sec` 与 `wasted_calls` 如何变化。
+从 [`primitives/05_loop_breaker/hardened.py`](../../primitives/05_loop_breaker/hardened.py) 构造 `LoopBreaker(max_identical_failures=3, token_budget=2000, base_backoff_sec=0.25, max_backoff_sec=4.0)`，并对 `fixtures/loop_trace.json`（由 `make fixtures` 或 `ensure_fixtures()` 生成）中的 `events` 调用 `.run_trace(events)`。观察把 `max_identical_failures` 从 `2` 改成 `3` 后，`backoff_schedule_sec` 与 `wasted_calls` 如何变化。
 
 ## 何时不应过激触发熔断
 

@@ -27,3 +27,6 @@ from primitives import load_primitive
 hard_mod = load_primitive("03_output_pagination", "hardened")
 handler = hard_mod.HardenedOutputHandler(spill_dir="/tmp/spills")
 ```
+
+---
+**相关教程：** [03 — 上下文与记忆工程](../../docs/zh-CN/03-context-and-memory-engineering.md) | **首页：** [README](../../README.zh-CN.md)

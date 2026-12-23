@@ -31,3 +31,6 @@ from primitives import load_primitive
 hard_mod = load_primitive("01_context_compaction", "hardened")
 compactor = hard_mod.HardenedCompactor(system_prompt="...", token_budget=950, keep_last_n=6)
 ```
+
+---
+**相关教程：** [03 — 上下文与记忆工程](../../docs/zh-CN/03-context-and-memory-engineering.md) | **首页：** [README](../../README.zh-CN.md)

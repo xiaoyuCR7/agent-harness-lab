@@ -48,7 +48,7 @@ Hardened（延迟发现 + 追加式加载）：
 python3 -c "from eval.runner import run_lazy_tool_schema_ablation as f; import json; print(json.dumps(f(), indent=2))"
 ```
 
-**预期输出：**
+**预期输出（节选）：**
 
 ```json
 {
@@ -72,7 +72,7 @@ python3 -c "from eval.runner import run_lazy_tool_schema_ablation as f; import j
 
 ## 2 分钟小实验
 
-打开 [`primitives/02_lazy_tool_schema/hardened.py`](../../primitives/02_lazy_tool_schema/hardened.py)，查看 `HardenedToolRegistry.build_turn_payload(user_query, search_query, mode, limit)`。尝试把 `mode="regex"` 改成 `"bm25"`，或把 `limit` 从 `4` 调小到 `2`，观察 `cumulative_schema_tokens` 的变化。
+打开 [`primitives/02_lazy_tool_schema/hardened.py`](../../primitives/02_lazy_tool_schema/hardened.py)，查看 `HardenedToolRegistry.build_turn_payload(user_query, search_query, mode, limit)`。尝试从默认的 `mode="bm25"` 切换到 `mode="regex"`（例如 `search_query=r"^db_"`），或把 `limit`（类默认 `4`，`eval/runner.py` 使用 `3`）调小到 `2`，观察单轮 `schema_tokens`（以及累计 `cumulative_schema_tokens`）的变化。
 
 ## 何时不应使用延迟发现
 

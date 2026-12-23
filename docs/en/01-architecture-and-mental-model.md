@@ -88,4 +88,4 @@ For a one-shot script, a single-turn Q&A helper, or a fixed 2-tool workflow, hea
 - [ ] Record structured lifecycle events so every turn can be replayed offline.
 
 ---
-**Prev:** — | **Next:** [02 — Tool Design & Schema Loading →](02-tool-design-and-schema-loading.md)
+**Home:** [README](../../README.md) | **Next:** [02 — Tool Design & Schema Loading →](02-tool-design-and-schema-loading.md)

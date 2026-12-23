@@ -46,7 +46,7 @@ Model Tool Call
 python3 -c "from eval.runner import run_permission_sandbox_ablation as f; import json; print(json.dumps(f(), indent=2))"
 ```
 
-**Expected output:**
+**Expected output (excerpt):**
 
 ```json
 {
@@ -74,12 +74,12 @@ python3 -c "from eval.runner import run_permission_sandbox_ablation as f; import
 
 ## Try It Yourself (2-Minute Mini-Exercise)
 
-Test `PermissionSandbox(workspace_root="/tmp/demo")` from [`primitives/06_permission_sandbox/hardened.py`](../../primitives/06_permission_sandbox/hardened.py) with a path containing `../../etc/passwd` and an output string containing a fake token `sk-test1234567890abcdef`. Confirm the path is denied and the secret is replaced by `[REDACTED_SECRET]`.
+Test `PermissionSandbox(workspace_root="/tmp/demo")` from [`primitives/06_permission_sandbox/hardened.py`](../../primitives/06_permission_sandbox/hardened.py) with **two** separate calls: (1) a call with `target_path="../../etc/passwd"` and confirm `decision == "deny"` (`allowed is False`); (2) an allowed in-workspace call (`command="cat .env.example"`, `target_path="/tmp/demo/.env.example"`, `simulated_output="KEY=sk-test1234567890abcdef"`) and confirm `decision == "allow"` with `[REDACTED_SECRET]` in `output` (denied calls return empty `output` without executing, so secret redaction runs on allowed tool output).
 
 ## Remember Per-Tool & Host-Level Enforcement
 
 - A shell sandbox does **not** automatically guard MCP servers that talk directly to external APIs (email, databases, cloud billing). Every tool family needs its own explicit boundary.
-- Python regex/prefix classifiers are **policy gates**, not complete OS isolation. Pair them with containers, micro-VMs, or OS sandboxes when running untrusted code (as [Pi](https://github.com/earendil-works/pi) explicitly recommends because it ships without a built-in permission system).
+- Python regex/prefix classifiers are **policy gates**, not complete OS isolation. Pair them with containers, micro-VMs, or OS sandboxes when running untrusted code (as [Pi](https://github.com/earendil-works/pi) explicitly recommends because it ships without a built-in permission system). In production, parse shell AST or `argv` tokens rather than relying on raw string prefixes alone, so chained operators (`;`, `&&`, `$(...)`) cannot slip past an allowlisted prefix.
 
 ## Reference Primitive
 

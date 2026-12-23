@@ -58,8 +58,8 @@ make bench && make test && make lint
 
 ```text
 Wrote ablation reports to results
-..............                                                           [100%]
-14 passed in 0.48s
+................                                                         [100%]
+16 passed in 0.94s
 All checks passed!
 ```
 
@@ -79,4 +79,4 @@ All checks passed!
 - [ ] 在线上 Trace 中持续监控无动作轮次、前缀失效尖峰与密钥脱敏次数。
 
 ---
-**上一章：** [← 06 — 安全、权限与沙箱](06-security-permissions-and-sandboxing.md) | **下一章：** —
+**上一章：** [← 06 — 安全、权限与沙箱](06-security-permissions-and-sandboxing.md) | **首页：** [README](../../README.zh-CN.md)

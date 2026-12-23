@@ -48,7 +48,7 @@ In Claude Code, keeping the initial tool list intact when tools are deferred als
 python3 -c "from eval.runner import run_lazy_tool_schema_ablation as f; import json; print(json.dumps(f(), indent=2))"
 ```
 
-**Expected output:**
+**Expected output (excerpt):**
 
 ```json
 {
@@ -72,7 +72,7 @@ python3 -c "from eval.runner import run_lazy_tool_schema_ablation as f; import j
 
 ## Try It Yourself (2-Minute Mini-Exercise)
 
-In [`primitives/02_lazy_tool_schema/hardened.py`](../../primitives/02_lazy_tool_schema/hardened.py), check `HardenedToolRegistry.build_turn_payload(user_query, search_query, mode, limit)`. Try switching `mode="regex"` vs. `mode="bm25"` or shrinking `limit` from `4` to `2` in a quick Python snippet and watch `cumulative_schema_tokens` change.
+In [`primitives/02_lazy_tool_schema/hardened.py`](../../primitives/02_lazy_tool_schema/hardened.py), check `HardenedToolRegistry.build_turn_payload(user_query, search_query, mode, limit)`. Try switching from the default `mode="bm25"` to `mode="regex"` (e.g., `search_query=r"^db_"`), or shrinking `limit` (class default `4`; `eval/runner.py` uses `3`) to `2`, and watch per-turn `schema_tokens` (and cumulative `cumulative_schema_tokens`) change.
 
 ## When NOT to Use Deferred Discovery
 

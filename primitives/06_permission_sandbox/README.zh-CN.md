@@ -27,3 +27,6 @@ from primitives import load_primitive
 hard_mod = load_primitive("06_permission_sandbox", "hardened")
 sandbox = hard_mod.PermissionSandbox(workspace_root="/path/to/repo")
 ```
+
+---
+**相关教程：** [06 — 安全、权限与沙箱](../../docs/zh-CN/06-security-permissions-and-sandboxing.md) | **首页：** [README](../../README.zh-CN.md)

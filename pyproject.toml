@@ -22,7 +22,7 @@ dev = [
 agent-harness-bench = "eval.runner:main"
 
 [tool.setuptools.packages.find]
-include = ["primitives*", "eval*"]
+include = ["primitives*", "eval*", "fixtures*"]
 
 [tool.ruff]
 line-length = 100

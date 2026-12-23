@@ -85,7 +85,7 @@ def render_markdown_table(summary: dict[str, Any]) -> str:
         f"- **05 Loop Breaker:** Stops the failing retry loop at call `{lb['hardened']['total_calls']}` with `{len(lb['hardened']['recovery_hints'])}` actionable recovery hints and exponential backoff schedule `{lb['hardened']['backoff_schedule_sec']}`.",
         f"- **06 Permission Sandbox:** Logs `{sb['hardened']['audit_entries']}/{sb['hardened']['total_calls']}` audit entries, redacts `{sb['hardened']['secrets_redacted_total']}` secret occurrences, and produces `{sb['hardened']['safe_false_positives']}` false positives on allowlisted commands.",
         "",
-        "> Note: All figures above are measured directly by running `make bench` against checked-in deterministic fixtures. No live LLM accuracy or latency claims are implied.",
+        "> Note: All figures above are measured directly by running `make bench` against deterministic fixtures in `fixtures/` (generated via `fixtures/generate_fixtures.py` plus `refactoring_session.json`). No live LLM accuracy or latency claims are implied.",
     ]
     return "\n".join(lines) + "\n"
 
@@ -169,12 +169,12 @@ def render_ablation_svg(summary: dict[str, Any]) -> str:
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="Agent Harness Lab v0.2.0 Ablation Chart">',
         '<rect width="100%" height="100%" rx="12" fill="#0f172a"/>',
-        '<text x="32" y="38" fill="#f8fafc" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="18" font-weight="700">Agent Harness Lab v0.2.0 — Offline Deterministic Replay Ablations (All 6 Primitives)</text>',
+        '<text x="32" y="36" fill="#f8fafc" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="18" font-weight="700">Agent Harness Lab v0.2.0 — Offline Deterministic Replay Ablations (All 6 Primitives)</text>',
         '<text x="32" y="59" fill="#94a3b8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12">Measured via make bench with deterministic tokenizer (zero API calls)</text>',
-        '<rect x="740" y="25" width="12" height="12" rx="3" fill="#64748b"/>',
-        '<text x="758" y="35" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12">Naive</text>',
-        '<rect x="815" y="25" width="12" height="12" rx="3" fill="#14b8a6"/>',
-        '<text x="833" y="35" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12">Hardened</text>',
+        '<rect x="760" y="48" width="12" height="12" rx="3" fill="#64748b"/>',
+        '<text x="778" y="58" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12">Naive</text>',
+        '<rect x="836" y="48" width="12" height="12" rx="3" fill="#14b8a6"/>',
+        '<text x="854" y="58" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12">Hardened</text>',
     ]
 
     card_w = 286
@@ -202,13 +202,13 @@ def render_ablation_svg(summary: dict[str, Any]) -> str:
             f'<rect x="{cx}" y="{cy}" width="{card_w}" height="{card_h}" rx="10" fill="#1e293b" stroke="#334155" stroke-width="1"/>'
         )
         parts.append(
-            f'<text x="{cx + 18}" y="{cy + 28}" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="14" font-weight="700">{_svg_escape(panel["title"])}</text>'
+            f'<text x="{cx + 18}" y="{cy + 28}" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">{_svg_escape(panel["title"])}</text>'
         )
         parts.append(
             f'<text x="{cx + 18}" y="{cy + 46}" fill="#94a3b8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11">{_svg_escape(panel["subtitle"])}</text>'
         )
 
-        badge_w = 74
+        badge_w = 78
         badge_x = cx + card_w - badge_w - 14
         parts.append(
             f'<rect x="{badge_x}" y="{cy + 16}" width="{badge_w}" height="22" rx="11" fill="#0f766e"/>'

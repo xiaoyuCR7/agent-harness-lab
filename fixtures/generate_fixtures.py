@@ -1,7 +1,8 @@
 """Deterministic generator for the offline replay fixtures.
 
-Generates `tool_catalog_40.json` and `build_test_logs.json` in `fixtures/` so
-`make bench` reproduces identical byte-level inputs with zero external network
+Generates `tool_catalog_40.json`, `build_test_logs.json`, `subagent_tasks.json`,
+`loop_trace.json`, and `sandbox_calls.json` in `fixtures/` so `make bench` and
+`pytest` reproduce identical byte-level inputs with zero external network
 access or oversized repetitive JSON blobs committed to git.
 """
 
@@ -11,6 +12,13 @@ import json
 from pathlib import Path
 
 FIXTURES_DIR = Path(__file__).resolve().parent
+GENERATED_FIXTURES: tuple[str, ...] = (
+    "tool_catalog_40.json",
+    "build_test_logs.json",
+    "subagent_tasks.json",
+    "loop_trace.json",
+    "sandbox_calls.json",
+)
 
 
 def build_tool_catalog() -> dict[str, object]:
@@ -389,6 +397,13 @@ def main() -> None:
     (FIXTURES_DIR / "sandbox_calls.json").write_text(
         json.dumps(build_sandbox_calls(), indent=2) + "\n", encoding="utf-8"
     )
+
+
+def ensure_fixtures() -> None:
+    """Generate deterministic fixture JSON files if any are missing."""
+    if all((FIXTURES_DIR / name).exists() for name in GENERATED_FIXTURES):
+        return
+    main()
 
 
 if __name__ == "__main__":

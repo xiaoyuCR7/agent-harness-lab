@@ -11,6 +11,7 @@ from typing import Any
 
 from eval.metrics import LiveProviderAdapter, pct_delta, recall_ratio
 from eval.report import write_reports
+from fixtures.generate_fixtures import ensure_fixtures
 from primitives import load_primitive
 from primitives._common import CachePrefixTracker
 
@@ -18,8 +19,15 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 FIXTURES_DIR = ROOT_DIR / "fixtures"
 
 
+def _load_fixture(filename: str) -> dict[str, Any]:
+    path = FIXTURES_DIR / filename
+    if not path.exists():
+        ensure_fixtures()
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def run_compaction_ablation() -> dict[str, Any]:
-    fixture = json.loads((FIXTURES_DIR / "refactoring_session.json").read_text(encoding="utf-8"))
+    fixture = _load_fixture("refactoring_session.json")
     naive_mod = load_primitive("01_context_compaction", "naive")
     hard_mod = load_primitive("01_context_compaction", "hardened")
 
@@ -103,7 +111,7 @@ def run_compaction_ablation() -> dict[str, Any]:
 
 
 def run_lazy_tool_schema_ablation() -> dict[str, Any]:
-    fixture = json.loads((FIXTURES_DIR / "tool_catalog_40.json").read_text(encoding="utf-8"))
+    fixture = _load_fixture("tool_catalog_40.json")
     naive_mod = load_primitive("02_lazy_tool_schema", "naive")
     hard_mod = load_primitive("02_lazy_tool_schema", "hardened")
 
@@ -169,7 +177,7 @@ def run_lazy_tool_schema_ablation() -> dict[str, Any]:
 
 
 def run_output_pagination_ablation() -> dict[str, Any]:
-    fixture = json.loads((FIXTURES_DIR / "build_test_logs.json").read_text(encoding="utf-8"))
+    fixture = _load_fixture("build_test_logs.json")
     naive_mod = load_primitive("03_output_pagination", "naive")
     hard_mod = load_primitive("03_output_pagination", "hardened")
 
@@ -247,7 +255,7 @@ def run_output_pagination_ablation() -> dict[str, Any]:
 
 
 def run_subagent_isolation_ablation() -> dict[str, Any]:
-    fixture = json.loads((FIXTURES_DIR / "subagent_tasks.json").read_text(encoding="utf-8"))
+    fixture = _load_fixture("subagent_tasks.json")
     naive_mod = load_primitive("04_subagent_isolation", "naive")
     hard_mod = load_primitive("04_subagent_isolation", "hardened")
 
@@ -300,7 +308,7 @@ def run_subagent_isolation_ablation() -> dict[str, Any]:
 
 
 def run_loop_breaker_ablation() -> dict[str, Any]:
-    fixture = json.loads((FIXTURES_DIR / "loop_trace.json").read_text(encoding="utf-8"))
+    fixture = _load_fixture("loop_trace.json")
     naive_mod = load_primitive("05_loop_breaker", "naive")
     hard_mod = load_primitive("05_loop_breaker", "hardened")
 
@@ -336,7 +344,7 @@ def run_loop_breaker_ablation() -> dict[str, Any]:
 
 
 def run_permission_sandbox_ablation() -> dict[str, Any]:
-    fixture = json.loads((FIXTURES_DIR / "sandbox_calls.json").read_text(encoding="utf-8"))
+    fixture = _load_fixture("sandbox_calls.json")
     naive_mod = load_primitive("06_permission_sandbox", "naive")
     hard_mod = load_primitive("06_permission_sandbox", "hardened")
 

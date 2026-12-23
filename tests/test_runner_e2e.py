@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from eval.metrics import LiveProviderAdapter
-from eval.runner import main, run_all
+from eval.runner import FIXTURES_DIR, main, run_all, run_loop_breaker_ablation
+from primitives import load_primitive
 
 
 def test_runner_produces_all_reports_for_six_primitives(tmp_path: Path) -> None:
@@ -71,3 +72,36 @@ def test_live_adapter_raises_without_credentials() -> None:
     adapter = LiveProviderAdapter(api_key_env="DEFINITELY_UNSET_AHL_KEY", model=None)
     with pytest.raises(RuntimeError):
         adapter.complete("test")
+
+
+def test_ensure_fixtures_generates_missing_file() -> None:
+    target = FIXTURES_DIR / "loop_trace.json"
+    if target.exists():
+        target.unlink()
+    result = run_loop_breaker_ablation()
+    assert target.exists()
+    assert result["hardened"]["stopped_by_breaker"] is True
+
+
+def test_primitive_readme_constructor_signatures(tmp_path: Path) -> None:
+    c_mod = load_primitive("01_context_compaction", "hardened")
+    c_mod.HardenedCompactor(system_prompt="...", token_budget=950, keep_last_n=6)
+
+    t_mod = load_primitive("02_lazy_tool_schema", "hardened")
+    t_mod.HardenedToolRegistry(tools=[], pinned_names={"fs_read_file"}, default_limit=3)
+
+    o_mod = load_primitive("03_output_pagination", "hardened")
+    o_mod.HardenedOutputHandler(spill_dir=tmp_path)
+
+    s_mod = load_primitive("04_subagent_isolation", "hardened")
+    s_mod.IsolatedSubagentRunner(
+        parent_system_prompt="...",
+        goal="Audit auth and DB layers",
+        constraints=["No breaking API changes"],
+    )
+
+    l_mod = load_primitive("05_loop_breaker", "hardened")
+    l_mod.LoopBreaker(max_identical_failures=2, token_budget=2000)
+
+    p_mod = load_primitive("06_permission_sandbox", "hardened")
+    p_mod.PermissionSandbox(workspace_root=tmp_path)

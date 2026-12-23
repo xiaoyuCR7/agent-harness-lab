@@ -58,8 +58,8 @@ make bench && make test && make lint
 
 ```text
 Wrote ablation reports to results
-..............                                                           [100%]
-14 passed in 0.48s
+................                                                         [100%]
+16 passed in 0.94s
 All checks passed!
 ```
 
@@ -79,4 +79,4 @@ Never use offline deterministic replay to claim real-world task pass-rate improv
 - [ ] Monitor no-action turns, prefix invalidation spikes, and redaction counts in production traces.
 
 ---
-**Prev:** [← 06 — Security, Permissions & Sandboxing](06-security-permissions-and-sandboxing.md) | **Next:** —
+**Prev:** [← 06 — Security, Permissions & Sandboxing](06-security-permissions-and-sandboxing.md) | **Home:** [README](../../README.md)

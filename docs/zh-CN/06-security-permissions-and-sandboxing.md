@@ -46,7 +46,7 @@
 python3 -c "from eval.runner import run_permission_sandbox_ablation as f; import json; print(json.dumps(f(), indent=2))"
 ```
 
-**预期输出：**
+**预期输出（节选）：**
 
 ```json
 {
@@ -74,12 +74,12 @@ python3 -c "from eval.runner import run_permission_sandbox_ablation as f; import
 
 ## 2 分钟小实验
 
-从 [`primitives/06_permission_sandbox/hardened.py`](../../primitives/06_permission_sandbox/hardened.py) 实例化 `PermissionSandbox(workspace_root="/tmp/demo")`，传入路径 `../../etc/passwd` 和包含假密钥 `sk-test1234567890abcdef` 的输出字符串，确认路径被拦截且密钥被替换为 `[REDACTED_SECRET]`。
+从 [`primitives/06_permission_sandbox/hardened.py`](../../primitives/06_permission_sandbox/hardened.py) 实例化 `PermissionSandbox(workspace_root="/tmp/demo")`，分别发起**两次**调用：（1）传入 `target_path="../../etc/passwd"`，确认 `decision == "deny"`（`allowed is False`）；（2）传入工作区内允许执行的调用（`command="cat .env.example"`、`target_path="/tmp/demo/.env.example"`、`simulated_output="KEY=sk-test1234567890abcdef"`），确认 `decision == "allow"` 且 `output` 中包含 `[REDACTED_SECRET]`（被拒绝的调用不会执行，因此返回空 `output`；密钥脱敏作用于已放行的工具输出）。
 
 ## 注意逐工具与宿主机级边界
 
 - Shell 沙箱**不会**自动保护直连外部 API（邮箱、数据库、云账单）的 MCP 工具，每类工具都需要独立边界。
-- Python 层的正则/前缀分类器只是**策略门禁**，不等同于完整的操作系统隔离。运行不可信代码时应配合容器、微虚拟机或 OS 沙箱（这也是 [Pi](https://github.com/earendil-works/pi) 官方不内置权限系统时给出的推荐方案）。
+- Python 层的正则/前缀分类器只是**策略门禁**，不等同于完整的操作系统隔离。运行不可信代码时应配合容器、微虚拟机或 OS 沙箱（这也是 [Pi](https://github.com/earendil-works/pi) 官方不内置权限系统时给出的推荐方案）。生产环境还应解析 Shell AST 或 `argv` 参数列表，避免只靠原始字符串前缀匹配导致 `;`、`&&`、`$(...)` 等串联命令绕过白名单。
 
 ## 参考原语
 

@@ -24,5 +24,12 @@
 from primitives import load_primitive
 
 hard_mod = load_primitive("04_subagent_isolation", "hardened")
-runner = hard_mod.IsolatedSubagentRunner(system_prompt="...", goal="...")
+runner = hard_mod.IsolatedSubagentRunner(
+    parent_system_prompt="...",
+    goal="Audit auth and DB layers",
+    constraints=["No breaking API changes"],
+)
 ```
+
+---
+**相关教程：** [04 — 子 Agent、异步与隔离](../../docs/zh-CN/04-subagents-async-and-isolation.md) | **首页：** [README](../../README.zh-CN.md)

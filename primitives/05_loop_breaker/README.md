@@ -26,3 +26,6 @@ from primitives import load_primitive
 hard_mod = load_primitive("05_loop_breaker", "hardened")
 breaker = hard_mod.LoopBreaker(max_identical_failures=2, token_budget=2000)
 ```
+
+---
+**Related tutorial:** [05 — Control Loops, Retries & Budgets](../../docs/en/05-control-loops-retries-and-budgets.md) | **Home:** [README](../../README.md)
