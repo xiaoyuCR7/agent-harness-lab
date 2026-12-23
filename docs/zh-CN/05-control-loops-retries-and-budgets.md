@@ -2,9 +2,14 @@
 
 # 05 — 控制循环、重试与预算
 
+> **核心信条：** *同一调用连错两次就退避，第三次直接熔断并强制换策略。*
+
+> **本章你将学到：** 规范化参数指纹如何把浪费的重复调用从 `7` 次降到 `1` 次、四维预算该怎么设，以及何时需要重置失败计数。  
+> **跳过本章的典型症状：** Agent 只改动 JSON 键顺序就无限重跑同一条失败命令，直到超时或烧干账单。
+
 ## 核心问题与失效模式
 
-缺少机械停机规则时，编程 Agent 很容易陷入**死循环（doom loop）**——反复调用同一条注定失败的命令（有时仅 JSON 键顺序不同），直到超时或耗尽预算。
+缺少机械停机规则时，编程 Agent 很容易陷入**死循环（doom loop）**——反复调用同一条注定失败的命令（有时仅 JSON 键顺序不同），直到预算耗尽。
 
 ## 架构：参数指纹 + 指数退避 + 熔断器
 
@@ -21,8 +26,6 @@
 执行 -> 若报错：累加计数、计算指数退避、注入恢复提示
 ```
 
-在本仓离线基准（`05_loop_breaker`）中，规范化指纹把浪费的重复调用从 `7` 次降到 `1` 次（`-85.7%`），浪费 Token 从 `399` 降到 `57`（`-85.7%`），在第 `3` 次调用时以 `circuit_open:identical_failure_limit:run_pytest` 熔断停机，退避序列为 `[0.5, 1.0]`，并附加 `2` 条恢复提示。
-
 ## 四维正交预算控制
 
 不要只限制步数，而应同时跟踪**四个正交维度**：
@@ -38,16 +41,57 @@
 - **恢复（Resume）：** 崩溃或限流后从最近检查点续跑。
 - **分叉（Fork）：** 从任意历史检查点分叉，对比不同策略表现。
 
+## 亲手运行
+
+```bash
+python3 -c "from eval.runner import run_loop_breaker_ablation as f; import json; print(json.dumps(f(), indent=2))"
+```
+
+**预期输出：**
+
+```json
+{
+  "naive": {
+    "total_calls": 11,
+    "failed_calls": 9,
+    "wasted_calls": 7,
+    "wasted_tokens": 399,
+    "stopped_by_breaker": false,
+    "recovered": true
+  },
+  "hardened": {
+    "total_calls": 3,
+    "failed_calls": 2,
+    "wasted_calls": 1,
+    "wasted_tokens": 57,
+    "stopped_by_breaker": true,
+    "stop_reason": "circuit_open:identical_failure_limit:run_pytest",
+    "backoff_schedule_sec": [
+      0.5,
+      1.0
+    ],
+    "recovery_hints": [
+      "Repeated error detected for 'run_pytest' (2x). Next identical attempt will be blocked.",
+      "Blocked repeated failing call to 'run_pytest' (fp=3d94966e). Inspect previous error output, change arguments, or pivot to another tool."
+    ]
+  }
+}
+```
+
+## 2 分钟小实验
+
+从 [`primitives/05_loop_breaker/hardened.py`](../../primitives/05_loop_breaker/hardened.py) 构造 `LoopBreaker(max_identical_failures=3, token_budget=2000, base_backoff_sec=0.25, max_backoff_sec=4.0)`。观察把 `max_identical_failures` 从 `2` 改成 `3` 后，`backoff_schedule_sec` 与 `wasted_calls` 如何变化。
+
 ## 何时不应过激触发熔断
 
-- **合法轮询或偶发外部检查**（如等待 CI 状态或容器就绪探针）本就需要用相同只读参数重试，应豁免或改用超时策略。
-- **状态已发生变化后的重跑：** 如果两次相同 `pytest` 调用之间用户/模型修改了文件，应当重置失败计数，否则熔断器会误拦一次有效验证。
+- **合法轮询或偶发外部检查**（等待 CI 或容器就绪）本就需要用相同只读参数重试，应豁免或改用超时策略。
+- **文件已修改后的重跑：** 工作区文件变化后应当重置对应 `pytest` 失败计数，否则熔断器会误拦有效验证。
 
 ## 参考原语
 
 - 可运行对比：[`primitives/05_loop_breaker/`](../../primitives/05_loop_breaker/README.zh-CN.md)（`NaiveRetryLoop` vs. `LoopBreaker`、`canonical_call_fingerprint`）。
 
-## 工程检查清单
+## 本章自检清单
 
 - [ ] 哈希去重前先规范化 JSON 参数（`sort_keys=True`）。
 - [ ] 对瞬时故障使用有界指数退避，严禁无限等待。

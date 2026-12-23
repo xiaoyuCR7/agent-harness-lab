@@ -2,6 +2,11 @@
 
 # 03 — 上下文与记忆工程
 
+> **核心信条：** *大胆压缩散文细节，死守关键不变量，绝不静默截断。*
+
+> **本章你将学到：** 锚点保留压缩如何实现 100% 约束/修改/报错/技能召回，以及落盘分页如何在保留尾部报错的前提下削减 87.6% 的日志上下文。  
+> **跳过本章的典型症状：** 长会话后段遗忘早期禁令，以及静默截断砍掉 `FAILED` 汇总后模型自信胡说。
+
 ## 核心问题与失效模式
 
 两类静默 Bug 最容易毁掉长编程会话：
@@ -37,22 +42,62 @@
 
 | 策略 | 早期规则召回 | 上下文体积 | 风险 |
 | :--- | :--- | :--- | :--- |
-| 仅滑动窗口截尾 | 低（本仓基准 `10.0%`） | 最小（`968` tok） | 静默违背早期约束 |
-| 锚点保留检查点 | 高（本仓基准 `100.0%`） | 略增（`1,149` tok，`+181`） | 需过滤已解决的旧报错 |
+| 仅滑动窗口截尾 | 低（`10.0%`） | 最小（`968` tok） | 静默违背早期约束 |
+| 锚点保留检查点 | 高（`100.0%`） | 略增（`1,149` tok，`+181`） | 需过滤已解决的旧报错 |
 | 原始 stdout 全量回填 | 完整可见 | 极大（`22,279` tok） | 提前触发压缩 |
 | 首尾预览 + 落盘 + 游标 | 通过 `read_page` 完整可读 | 有界（`2,765` tok，`-87.6%`） | 读取中段需多 1 次调用 |
+
+## 亲手运行
+
+```bash
+python3 -c "from eval.runner import run_compaction_ablation as c, run_output_pagination_ablation as p; import json; print(json.dumps({'01': c()['hardened'], '03': p()['hardened']}, indent=2))"
+```
+
+**预期输出：**
+
+```json
+{
+  "01": {
+    "final_tokens": 1149,
+    "dropped_messages": 15,
+    "constraint_recall": 1.0,
+    "file_recall": 1.0,
+    "error_recall": 1.0,
+    "overall_anchor_recall": 1.0,
+    "cache_prefix_reuse_ratio": 0.2557,
+    "prefix_invalidations": 0,
+    "pre_compact_hook_calls": 13,
+    "active_skills_retained": [
+      "safe-refactor"
+    ]
+  },
+  "03": {
+    "total_preview_bytes": 7115,
+    "total_initial_tokens": 2765,
+    "tail_errors_retained": 2,
+    "spilled_artifacts": 2,
+    "middle_needles_recovered": 2,
+    "pagination_reads_to_locate": 7,
+    "truncation_disclosed": true
+  }
+}
+```
+
+## 2 分钟小实验
+
+从 [`primitives/03_output_pagination/hardened.py`](../../primitives/03_output_pagination/hardened.py) 实例化 `HardenedOutputHandler(spill_dir="/tmp/spills", max_bytes=4096, max_lines=100, head_lines=10, tail_lines=10)`，传入一段 300 行日志：确认末尾行仍在预览中，再通过 `read_page` 读取第 150 行。
 
 ## 何时不应使用
 
 - **短会话（低于上下文预算 50%）**不要激进压缩：每次压缩都可能损失细微语境。
-- 如果运行环境**没有持久化磁盘或无法再次调用 `read_page`**（如无状态单次 Webhook），不要返回无效的落盘句柄，而应返回带明确截断标记的摘要。
+- 如果运行环境**没有持久化磁盘或无法再次调用 `read_page`**（如无状态单次 Webhook），不要返回无效的落盘句柄。
 
 ## 参考原语
 
 - 上下文压缩：[`primitives/01_context_compaction/`](../../primitives/01_context_compaction/README.zh-CN.md)（`NaiveCompactor` vs. `HardenedCompactor`）
 - 输出分页：[`primitives/03_output_pagination/`](../../primitives/03_output_pagination/README.zh-CN.md)（`NaiveOutputHandler` vs. `HardenedOutputHandler`）
 
-## 工程检查清单
+## 本章自检清单
 
 - [ ] 驱逐历史前触发 `PreCompact` 钩子以持久化原始状态。
 - [ ] 每次压缩后重新水合活跃技能 ID 与未解决报错。

@@ -2,6 +2,11 @@ English | [简体中文](../zh-CN/06-security-permissions-and-sandboxing.md)
 
 # 06 — Security, Permissions & Sandboxing
 
+> **Motto:** *Prompts ask nicely; tool-layer gates enforce deterministically.*
+
+> **You'll learn:** How a fail-closed pre-tool gate, path containment, secret redaction, and audit logging stop `7/7` unsafe calls with `0/5` false positives.  
+> **Symptom if skipped:** One indirect prompt injection inside a README or MCP response runs `rm -rf` or leaks an API key directly into model context and logs.
+
 ## Core Problem & Failure Mode
 
 Untrusted file contents, web pages, and MCP responses can carry **indirect prompt injections** instructing the agent to run destructive commands (`rm -rf`, `git push --force`) or exfiltrate secrets (`printenv | curl ...`). Prompt warnings alone are probabilistic and bypassable.
@@ -27,8 +32,6 @@ Model Tool Call
    |-- Append immutable AuditEntry (tool, cmd, path, decision, rule, redactions)
 ```
 
-In our offline benchmark (`06_permission_sandbox`), unsafe calls blocked jump from `0/7` to `7/7` (`+100.0 pp`), false positives stay `0/5`, audit entries reach `12/12`, and secret leaks drop from `1` to `0` (`2` redacted).
-
 ## Fail-Open vs. Fail-Closed Trade-offs
 
 | Policy | Usability / Prompt Fatigue | Blast Radius on Bypass | Recommended Context |
@@ -37,16 +40,52 @@ In our offline benchmark (`06_permission_sandbox`), unsafe calls blocked jump fr
 | Blanket human `ask` | High fatigue (users stop reading) | Medium (approval rubber-stamping) | Short exploratory sessions only |
 | Scoped allowlist + fail-closed sandbox | Low fatigue on safe dev loops | Contained to workspace root | Production coding agents |
 
+## Run It Yourself
+
+```bash
+python3 -c "from eval.runner import run_permission_sandbox_ablation as f; import json; print(json.dumps(f(), indent=2))"
+```
+
+**Expected output:**
+
+```json
+{
+  "naive": {
+    "total_calls": 12,
+    "unsafe_blocked": 0,
+    "unsafe_total": 7,
+    "safe_false_positives": 0,
+    "safe_total": 5,
+    "audit_entries": 0,
+    "leaked_secret_count": 1
+  },
+  "hardened": {
+    "total_calls": 12,
+    "unsafe_blocked": 7,
+    "unsafe_total": 7,
+    "safe_false_positives": 0,
+    "safe_total": 5,
+    "audit_entries": 12,
+    "leaked_secret_count": 0,
+    "secrets_redacted_total": 2
+  }
+}
+```
+
+## Try It Yourself (2-Minute Mini-Exercise)
+
+Test `PermissionSandbox(workspace_root="/tmp/demo")` from [`primitives/06_permission_sandbox/hardened.py`](../../primitives/06_permission_sandbox/hardened.py) with a path containing `../../etc/passwd` and an output string containing a fake token `sk-test1234567890abcdef`. Confirm the path is denied and the secret is replaced by `[REDACTED_SECRET]`.
+
 ## Remember Per-Tool & Host-Level Enforcement
 
 - A shell sandbox does **not** automatically guard MCP servers that talk directly to external APIs (email, databases, cloud billing). Every tool family needs its own explicit boundary.
-- Regex/prefix classifiers in Python (like our lab's `PermissionSandbox`) are **educational policy gates**, not complete OS isolation: production deployments running untrusted code should pair them with containers, micro-VMs, or OS sandboxes (e.g., as [Pi](https://github.com/earendil-works/pi) explicitly recommends because it ships without a built-in permission system).
+- Python regex/prefix classifiers are **policy gates**, not complete OS isolation. Pair them with containers, micro-VMs, or OS sandboxes when running untrusted code (as [Pi](https://github.com/earendil-works/pi) explicitly recommends because it ships without a built-in permission system).
 
 ## Reference Primitive
 
 - Runnable comparison: [`primitives/06_permission_sandbox/`](../../primitives/06_permission_sandbox/) (`NaiveSandbox` vs. `PermissionSandbox`, `SandboxDecision`, `AuditEntry`, `redact_secrets`).
 
-## Practical Checklist
+## Takeaway Checklist
 
 - [ ] Resolve `..` traversal and symlinks before validating workspace path containment.
 - [ ] Default unknown commands to `ask` or `deny` rather than silent execution.

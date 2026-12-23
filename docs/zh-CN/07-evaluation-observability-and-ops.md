@@ -2,6 +2,11 @@
 
 # 07 — 评估、可观测性与运维
 
+> **核心信条：** *在为线上噪音付费前，先离线把每个权衡的正反两面量清楚。*
+
+> **本章你将学到：** 如何区分总 Token 与缓存命中率、如何把线上故障映射到具体 Harness 原语，以及如何设置回归门禁。  
+> **跳过本章的典型症状：** 凭感觉改提示词导致 Token 翻倍、前缀失效飙升或尾部报错被静默砍掉，却毫无察觉。
+
 ## 核心问题与失效模式
 
 很多团队凭感觉改提示词或 Harness（“感觉变快了”），结果在通过率不变的情况下悄悄引入退化——Token 消耗翻倍、缓存前缀被击穿、或尾部报错被静默丢弃。
@@ -43,11 +48,30 @@
 | 死循环 | 相同失败调用盲目重试 | 参数指纹 + 熔断器（`05`） |
 | 边界逃逸 | 注入下仅靠提示词防御 | 默认拒绝沙箱 + 密钥脱敏（`06`） |
 
+## 亲手运行
+
+```bash
+make bench && make test && make lint
+```
+
+**预期输出（尾部）：**
+
+```text
+Wrote ablation reports to results
+..............                                                           [100%]
+14 passed in 0.48s
+All checks passed!
+```
+
+## 2 分钟小实验
+
+用 Python 对 `results/benchmark_summary.json` 写一条断言（例如 `prefix_invalidations == 0`），感受如何把 `make bench` 直接当作 CI 的快速回归门禁。
+
 ## 何时不应只信离线回放
 
-绝不要用离线确定性回放结果去宣称真实任务通过率提升、精确美元省钱比例，或对新型提示注入完全免疫。请把 `make bench` 当作快速的机制回归门禁，重大变更上线前再配合留出集真实评估（参考 [`NousResearch/hermes-agent`](https://github.com/nousresearch/hermes-agent) 的自演化评估思路）。
+绝不要用离线确定性回放结果去宣称真实任务通过率提升、精确美元省钱比例，或对新型提示注入完全免疫。重大变更上线前请配合留出集真实评估（参考 [`NousResearch/hermes-agent`](https://github.com/nousresearch/hermes-agent) 的自演化评估思路）。
 
-## 上线前设计检查清单
+## 本章自检清单
 
 - [ ] 每次 Harness PR 先跑确定性离线消融（`make bench`），再花真实 API 额度。
 - [ ] 在每份基准 JSON 中固定记录模型 ID、Harness 版本与夹具信息。

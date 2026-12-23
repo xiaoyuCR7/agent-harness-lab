@@ -2,9 +2,14 @@ English | [简体中文](../zh-CN/07-evaluation-observability-and-ops.md)
 
 # 07 — Evaluation, Observability & Ops
 
+> **Motto:** *Measure both sides of every trade-off offline before paying for live API noise.*
+
+> **You'll learn:** How to separate total tokens from cache-hit ratio, map production failures to specific harness primitives, and gate harness PRs cleanly.  
+> **Symptom if skipped:** Shipping tweaks "by vibe" that double token spend, spike prefix invalidations, or silently drop tail errors while pass rates look flat.
+
 ## Core Problem & Failure Mode
 
-Teams ship prompt or harness tweaks based on vibes ("feels faster") and accidentally introduce silent regressions—doubling token spend, breaking cache prefixes, or dropping tail errors while pass rates stay flat.
+Teams ship prompt or harness tweaks based on vibes ("feels faster") and accidentally introduce silent regressions — doubling token spend, breaking cache prefixes, or dropping tail errors while pass rates stay flat.
 
 ## Architecture: Offline Replay + Quantitative Ablation Pipeline
 
@@ -30,7 +35,7 @@ Recorded Fixtures (cassettes)
   - Compaction (`01`): anchor recall (`10.0% → 100.0%`) **vs.** final checkpoint token overhead (`968 → 1,149`).
   - Lazy tool schema (`02`): cumulative tokens (`61,152 → 16,832`) **vs.** search round-trips and prefix reuse ratio.
   - Permission sandbox (`06`): unsafe calls blocked (`0/7 → 7/7`) **vs.** safe-command false positives (`0/5`).
-- Understand the boundary between offline deterministic replay and live LLM evals: offline replay verifies *harness mechanics* with zero API cost, whereas live evals (via `LiveProviderAdapter` in `eval/metrics.py`) verify *model behavior and real billing*.
+- Offline replay verifies *harness mechanics* with zero API cost; live evals (`LiveProviderAdapter` in `eval/metrics.py`) verify *model behavior and real billing*.
 
 ## Production Failure Taxonomy
 
@@ -43,11 +48,30 @@ Recorded Fixtures (cassettes)
 | Doom loop | Blind retries on repeated failing calls | Canonical fingerprinting + circuit breaker (`05`) |
 | Boundary escape | Prompt-only safety under injection | Fail-closed sandbox + secret redaction (`06`) |
 
+## Run It Yourself
+
+```bash
+make bench && make test && make lint
+```
+
+**Expected output (tail):**
+
+```text
+Wrote ablation reports to results
+..............                                                           [100%]
+14 passed in 0.48s
+All checks passed!
+```
+
+## Try It Yourself (2-Minute Mini-Exercise)
+
+Add a single line asserting an invariant (for example, `prefix_invalidations == 0`) against `results/benchmark_summary.json` using Python, and verify how easily `make bench` doubles as a fast regression gate in CI.
+
 ## When NOT to Trust Offline Replay Alone
 
-Never use offline deterministic replay to claim real-world task pass-rate improvements, exact dollar savings across vendors, or immunity to novel prompt injections. Treat `make bench` as your fast mechanical regression gate, then run held-out live evaluations (as in [`NousResearch/hermes-agent`](https://github.com/nousresearch/hermes-agent)'s self-evolution workflow) before shipping major changes.
+Never use offline deterministic replay to claim real-world task pass-rate improvements, exact dollar savings across vendors, or immunity to novel prompt injections. Run held-out live evaluations (as in [`NousResearch/hermes-agent`](https://github.com/nousresearch/hermes-agent)'s self-evolution workflow) before shipping major changes.
 
-## Pre-Launch Design Checklist
+## Takeaway Checklist
 
 - [ ] Run deterministic offline ablations (`make bench`) on every harness PR before spending API credits.
 - [ ] Pin model ID, harness version, and fixture checksums in every benchmark JSON artifact.

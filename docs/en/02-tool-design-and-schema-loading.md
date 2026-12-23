@@ -2,9 +2,14 @@ English | [简体中文](../zh-CN/02-tool-design-and-schema-loading.md)
 
 # 02 — Tool Design & Schema Loading
 
+> **Motto:** *Keep the prefix tiny and frozen; load rare tools only when asked.*
+
+> **You'll learn:** How deferred `tool_search` cuts schema tokens by 72.5% without breaking KV-cache prefixes, plus the real Anthropic API nuance behind `defer_loading: true`.  
+> **Symptom if skipped:** Every turn pays thousands of tokens for unused MCP tool schemas, and registering a tool mid-session invalidates the entire prompt cache.
+
 ## Core Problem & Failure Mode
 
-Connecting 30–60 MCP tools eagerly balloons the prompt prefix by thousands of tokens on every turn—even when the user only needs two tools. Inserting new tools mid-session in registration order also breaks KV-cache prefix matching.
+Connecting 30–60 MCP tools eagerly balloons the prompt prefix by thousands of tokens on every turn — even when the user only needs two tools. Inserting new tools mid-session in registration order also breaks KV-cache prefix matching.
 
 ## Architecture: Frozen Prefix + Deferred Discovery
 
@@ -25,32 +30,64 @@ In Claude Code, keeping the initial tool list intact when tools are deferred als
 ## Designing Atomic, Idempotent Tools
 
 1. **Sharp, single-purpose contracts:** Prefer `git_diff(target)` and `db_inspect_schema(table)` over a monolithic `run_everything(mode, blob)`.
-2. **Structured actionable errors:** Instead of returning `"413 Payload Too Large"`, return `"omitted 600 lines; call read_page(handle_id, cursor) or narrow your query"`.
+2. **Structured actionable errors:** Instead of `"413 Payload Too Large"`, return `"omitted 600 lines; call read_page(handle_id, cursor) or narrow your query"`.
 3. **Explicit idempotency:** Accept idempotency keys on mutating tools so retries after transient timeouts are safe.
 
 ## Trade-offs: Eager vs. Deferred Loading
 
 | Dimension | Eager Full Catalog | Deferred (`tool_search`) |
 | :--- | :--- | :--- |
-| Model context token footprint | High (scales linearly with catalog) | Minimal (only `tool_search` + pinned core) |
-| Extra search round-trip | None | One discovery step when a new domain is needed |
-| Mid-session server addition | Invalidates static prefix | Zero prefix invalidation (append-only suffix) |
-| Cache-prefix reuse ratio | Can appear *higher* (`83.1%` in our bench) | Slightly lower ratio (`75.2%`), **72.5% fewer total tokens** |
+| Model context token footprint | High (`61,152` across 6 turns) | Minimal (`16,832`, **-72.5%**) |
+| Extra search round-trip | None | One discovery step for a new domain |
+| Mid-session server addition | Invalidates static prefix (`1`) | Zero prefix invalidation (`0`) |
+| Cache-prefix reuse ratio | Can appear *higher* (`83.1%`) | Slightly lower (`75.2%`), far smaller denominator |
+
+## Run It Yourself
+
+```bash
+python3 -c "from eval.runner import run_lazy_tool_schema_ablation as f; import json; print(json.dumps(f(), indent=2))"
+```
+
+**Expected output:**
+
+```json
+{
+  "naive": {
+    "cumulative_schema_tokens": 61152,
+    "avg_loaded_tools": 40.5,
+    "max_loaded_tools": 41,
+    "cache_prefix_reuse_ratio": 0.8313,
+    "prefix_invalidations": 1
+  },
+  "hardened": {
+    "cumulative_schema_tokens": 16832,
+    "avg_loaded_tools": 11.0,
+    "max_loaded_tools": 16,
+    "dynamic_tool_discovered": true,
+    "cache_prefix_reuse_ratio": 0.7523,
+    "prefix_invalidations": 0
+  }
+}
+```
+
+## Try It Yourself (2-Minute Mini-Exercise)
+
+In [`primitives/02_lazy_tool_schema/hardened.py`](../../primitives/02_lazy_tool_schema/hardened.py), check `HardenedToolRegistry.build_turn_payload(user_query, search_query, mode, limit)`. Try switching `mode="regex"` vs. `mode="bm25"` or shrinking `limit` from `4` to `2` in a quick Python snippet and watch `cumulative_schema_tokens` change.
 
 ## When NOT to Use Deferred Discovery
 
-Skip `tool_search` when your agent has **fewer than ~8–10 small tools** that are needed on almost every turn: the extra discovery turn adds latency and reasoning overhead with little token savings.
+Skip `tool_search` when your agent has **fewer than ~8–10 small tools** needed on almost every turn: the extra discovery turn adds latency with little token savings.
 
 ## Reference Primitive
 
 - Runnable comparison: [`primitives/02_lazy_tool_schema/`](../../primitives/02_lazy_tool_schema/) (`NaiveToolRegistry` vs. `HardenedToolRegistry`).
 
-## Practical Checklist
+## Takeaway Checklist
 
 - [ ] Sort tool JSON keys deterministically (`sort_keys=True`) before serialization.
 - [ ] Pin only the 3–5 highest-frequency tools in the frozen prefix alongside `tool_search`.
 - [ ] Support both natural-language (`bm25`) and exact (`regex`) discovery with bounded `limit`.
-- [ ] Report both **total cumulative schema tokens** and **prefix invalidation count** in benchmarks (never reuse ratio alone).
+- [ ] Always report **total cumulative schema tokens** alongside **prefix reuse ratio**.
 
 ---
 **Prev:** [← 01 — Architecture & Mental Model](01-architecture-and-mental-model.md) | **Next:** [03 — Context & Memory Engineering →](03-context-and-memory-engineering.md)
