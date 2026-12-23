@@ -17,7 +17,7 @@ jobs:
       - name: Install dev tools
         run: python -m pip install pytest ruff
       - name: Byte-compile check
-        run: python -m py_compile primitives/*.py primitives/*/*.py eval/*.py fixtures/*.py tests/*.py
+        run: python -m py_compile primitives/*.py primitives/*/*.py eval/*.py fixtures/*.py examples/*.py scripts/*.py tests/*.py
       - name: Lint
         run: ruff check .
       - name: Format check
@@ -26,3 +26,5 @@ jobs:
         run: pytest -q
       - name: Offline deterministic benchmark
         run: make bench
+      - name: Mini harness agent demo smoke check
+        run: python examples/mini_harness_agent.py --compare --no-color

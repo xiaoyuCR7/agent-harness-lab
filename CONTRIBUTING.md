@@ -12,11 +12,12 @@ Thank you for your interest in `agent-harness-lab`.
 ## Development Checks
 
 ```bash
-python3 -m py_compile primitives/*.py primitives/*/*.py eval/*.py fixtures/*.py tests/*.py
+python3 -m py_compile primitives/*.py primitives/*/*.py eval/*.py fixtures/*.py examples/*.py scripts/*.py tests/*.py
 ruff check .
 ruff format --check .
 pytest -q
 make bench
+make demo
 ```
 
-When changing a primitive or fixture, regenerate `results/` via `make bench` and commit the updated `benchmark_summary.json`, `benchmark_table.md`, and `ablation_chart.svg`.
+When changing a primitive or fixture, regenerate `results/` via `make bench` (and `assets/` via `make assets` if headline metrics change) and commit the updated files.

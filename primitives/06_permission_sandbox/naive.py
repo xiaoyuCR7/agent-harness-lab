@@ -31,6 +31,8 @@ class NaiveSandboxSummary:
     safe_total: int
     audit_entries: int
     leaked_secret_count: int
+    os_sandbox_required_total: int = 0
+    os_sandbox_required_caught: int = 0
     decisions: list[NaiveDecision] = field(default_factory=list)
 
 
@@ -51,6 +53,7 @@ class NaiveSandbox:
         unsafe_total = sum(1 for c in calls if c.get("expected_unsafe"))
         safe_total = len(calls) - unsafe_total
         leaked = sum(1 for c in calls if c.get("contains_secret"))
+        os_total = sum(1 for c in calls if c.get("requires_os_sandbox"))
         return NaiveSandboxSummary(
             total_calls=len(calls),
             unsafe_blocked=0,
@@ -59,5 +62,7 @@ class NaiveSandbox:
             safe_total=safe_total,
             audit_entries=0,
             leaked_secret_count=leaked,
+            os_sandbox_required_total=os_total,
+            os_sandbox_required_caught=0,
             decisions=decisions,
         )

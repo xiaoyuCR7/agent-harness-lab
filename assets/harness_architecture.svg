@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="620" viewBox="0 0 1080 620" role="img" aria-label="Agent Harness Lab Panoramic Three-Loop Architecture">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1080" height="620" rx="14" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="36" y="42" fill="#f8fafc" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="20" font-weight="700">Agent Harness Architecture — The Three Nested Loops (v0.3.0)</text>
+  <text x="36" y="64" fill="#94a3b8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12">Agency comes from the model; reliability, cost, and safety come from deterministic primitives 01–06.</text>
+
+  <!-- META LOOP -->
+  <rect x="36" y="88" width="1008" height="496" rx="12" fill="#0f172a" stroke="#475569" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <rect x="52" y="76" width="290" height="24" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+  <text x="197" y="92" text-anchor="middle" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700">META LOOP  ·  EVALUATION &amp; OPS</text>
+
+  <!-- Meta bottom strip -->
+  <rect x="64" y="516" width="952" height="50" rx="8" fill="#111c33" stroke="#334155" stroke-width="1"/>
+  <text x="84" y="538" fill="#5eead4" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700">eval/runner.py + CI Gate</text>
+  <text x="84" y="555" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Offline deterministic replay cassettes  -&gt;  JSON / Markdown / SVG diff  -&gt;  Live evals (LiveProviderAdapter)</text>
+  <rect x="826" y="528" width="170" height="26" rx="13" fill="#0f766e"/>
+  <text x="911" y="545" text-anchor="middle" fill="#f0fdfa" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700">make bench · make demo</text>
+
+  <!-- OUTER LOOP -->
+  <rect x="64" y="118" width="952" height="380" rx="10" fill="#131c31" stroke="#0d9488" stroke-width="1.5"/>
+  <rect x="80" y="106" width="320" height="24" rx="12" fill="#0f2930" stroke="#0d9488" stroke-width="1"/>
+  <text x="240" y="122" text-anchor="middle" fill="#5eead4" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700">OUTER LOOP  ·  SESSION &amp; ORCHESTRATION</text>
+
+  <!-- Outer top 3 primitive cards: 01, 04, 05 -->
+  <rect x="92" y="144" width="284" height="82" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <rect x="106" y="156" width="32" height="20" rx="4" fill="#14b8a6"/>
+  <text x="122" y="170" text-anchor="middle" fill="#042f2e" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700">01</text>
+  <text x="148" y="170" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700">Context Compaction</text>
+  <text x="106" y="192" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Frozen prefix + PreCompact hook</text>
+  <text x="106" y="211" fill="#5eead4" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">+90 pp recall · &lt;compaction_checkpoint&gt;</text>
+
+  <rect x="398" y="144" width="284" height="82" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <rect x="412" y="156" width="32" height="20" rx="4" fill="#14b8a6"/>
+  <text x="428" y="170" text-anchor="middle" fill="#042f2e" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700">04</text>
+  <text x="454" y="170" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700">Subagent Isolation</text>
+  <text x="412" y="192" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Parallel child stacks + git worktree</text>
+  <text x="412" y="211" fill="#5eead4" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">-87.8% parent · bounded handoff JSON</text>
+
+  <rect x="704" y="144" width="284" height="82" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <rect x="718" y="156" width="32" height="20" rx="4" fill="#14b8a6"/>
+  <text x="734" y="170" text-anchor="middle" fill="#042f2e" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700">05</text>
+  <text x="760" y="170" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700">Loop Breaker &amp; Budgets</text>
+  <text x="718" y="192" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Canonical hash + reset on edit</text>
+  <text x="718" y="211" fill="#5eead4" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">-85.7% retries · backoff + stop_reason</text>
+
+  <!-- Vertical connectors Outer -> Inner -->
+  <line x1="234" y1="226" x2="234" y2="258" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-muted)"/>
+  <line x1="540" y1="226" x2="540" y2="258" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-muted)"/>
+  <line x1="846" y1="226" x2="846" y2="258" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-muted)"/>
+
+  <!-- INNER LOOP -->
+  <rect x="92" y="264" width="896" height="212" rx="10" fill="#162035" stroke="#38bdf8" stroke-width="1.5"/>
+  <rect x="108" y="252" width="290" height="24" rx="12" fill="#0c263b" stroke="#38bdf8" stroke-width="1"/>
+  <text x="253" y="268" text-anchor="middle" fill="#7dd3fc" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700">INNER LOOP  ·  SINGLE TURN EXECUTION</text>
+
+  <!-- Inner pipeline boxes -->
+  <!-- Step 1: 02 Lazy Tool Schema -->
+  <rect x="116" y="302" width="166" height="106" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <rect x="128" y="314" width="28" height="18" rx="4" fill="#38bdf8"/>
+  <text x="142" y="327" text-anchor="middle" fill="#082f49" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10" font-weight="700">02</text>
+  <text x="128" y="350" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700">Lazy Tool Schema</text>
+  <text x="128" y="368" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">Frozen tool_search</text>
+  <text x="128" y="382" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">+ BM25/regex defer</text>
+  <text x="128" y="398" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10">-72.5% schema</text>
+
+  <line x1="282" y1="355" x2="306" y2="355" stroke="#5eead4" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- Step 2: LLM -->
+  <rect x="312" y="312" width="112" height="86" rx="10" fill="#172554" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="368" y="346" text-anchor="middle" fill="#dbeafe" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700">MODEL</text>
+  <text x="368" y="364" text-anchor="middle" fill="#93c5fd" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">Plan / Reason</text>
+  <text x="368" y="380" text-anchor="middle" fill="#93c5fd" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">Emit Tool Call</text>
+
+  <line x1="424" y1="355" x2="448" y2="355" stroke="#5eead4" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- Step 3: 06 PreToolUse -->
+  <rect x="454" y="302" width="154" height="106" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2"/>
+  <rect x="466" y="314" width="28" height="18" rx="4" fill="#f59e0b"/>
+  <text x="480" y="327" text-anchor="middle" fill="#451a03" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10" font-weight="700">06</text>
+  <text x="466" y="350" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700">PreToolUse Gate</text>
+  <text x="466" y="368" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">shlex argv + path</text>
+  <text x="466" y="382" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">allow / ask / deny</text>
+  <text x="466" y="398" fill="#fcd34d" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10">9/9 cmd blk</text>
+
+  <line x1="608" y1="355" x2="632" y2="355" stroke="#5eead4" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- Step 4: OS Sandbox / Tool -->
+  <rect x="638" y="312" width="122" height="86" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="699" y="346" text-anchor="middle" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700">Tool Exec</text>
+  <text x="699" y="364" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">Docker / bwrap</text>
+  <text x="699" y="380" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">OS isolation</text>
+
+  <line x1="760" y1="355" x2="784" y2="355" stroke="#5eead4" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- Step 5: 03 + 06 PostToolUse -->
+  <rect x="790" y="302" width="174" height="106" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <rect x="802" y="314" width="28" height="18" rx="4" fill="#14b8a6"/>
+  <text x="816" y="327" text-anchor="middle" fill="#042f2e" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10" font-weight="700">03</text>
+  <rect x="836" y="314" width="28" height="18" rx="4" fill="#f59e0b"/>
+  <text x="850" y="327" text-anchor="middle" fill="#451a03" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10" font-weight="700">06</text>
+  <text x="802" y="350" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700">PostToolUse Filter</text>
+  <text x="802" y="368" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">Redact + Audit Log</text>
+  <text x="802" y="382" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">Spill + head/tail</text>
+  <text x="802" y="398" fill="#5eead4" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10">-87.6% log tok</text>
+
+  <!-- Return arrow back to model / context -->
+  <path d="M 877 408 L 877 444 L 368 444 L 368 404" fill="none" stroke="#5eead4" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="526" y="432" width="236" height="22" rx="11" fill="#0f2930" stroke="#0d9488" stroke-width="1"/>
+  <text x="644" y="447" text-anchor="middle" fill="#99f6e4" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10">Bounded preview + handle + [REDACTED]</text>
+
+  <!-- Footer bar outside meta -->
+  <text x="36" y="606" fill="#64748b" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">github.com/xiaoyuCR7/agent-harness-lab  ·  Zero-framework Python 3.11+  ·  Measured offline deterministic replay</text>
+  <text x="1044" y="606" text-anchor="end" fill="#64748b" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">MIT License</text>
+</svg>

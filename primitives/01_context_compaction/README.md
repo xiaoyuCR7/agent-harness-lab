@@ -17,7 +17,7 @@ In long multi-turn coding sessions, raw tail truncation silently drops early con
 
 ## Reading the Benchmark Result
 
-In `make bench`, anchor recall jumps from **10.0% → 100.0% (+90.0 pp)** and prefix invalidations drop from **19 → 0** (`0.9% → 25.6%` reuse). Final token count rises slightly (**968 → 1,149, `+181`**) because preserving structured anchors costs a small, predictable budget instead of silently forgetting rules.
+In `make bench`, anchor recall jumps from **10.0% → 100.0% (+90.0 pp)** and prefix invalidations drop from **19 → 0** (`1.1% → 33.9%` reuse). Final token count rises slightly (**773 → 954, `+181`**) because preserving structured anchors costs a small, predictable budget instead of silently forgetting rules.
 
 ## When NOT to Use
 

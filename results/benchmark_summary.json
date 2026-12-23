@@ -1,37 +1,37 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "mode": "offline_deterministic_replay",
-  "generated_at_utc": "2026-12-23T13:15:34+00:00",
+  "generated_at_utc": "2026-12-23T13:48:12+00:00",
   "primitives": {
     "01_context_compaction": {
       "naive": {
-        "final_tokens": 968,
+        "final_tokens": 773,
         "dropped_messages": 14,
         "constraint_recall": 0.0,
         "file_recall": 0.2,
         "error_recall": 0.0,
         "overall_anchor_recall": 0.1,
-        "cache_prefix_reuse_ratio": 0.0087,
+        "cache_prefix_reuse_ratio": 0.011,
         "prefix_invalidations": 19
       },
       "hardened": {
-        "final_tokens": 1149,
+        "final_tokens": 954,
         "dropped_messages": 15,
         "constraint_recall": 1.0,
         "file_recall": 1.0,
         "error_recall": 1.0,
         "overall_anchor_recall": 1.0,
-        "cache_prefix_reuse_ratio": 0.2557,
+        "cache_prefix_reuse_ratio": 0.3391,
         "prefix_invalidations": 0,
-        "pre_compact_hook_calls": 13,
+        "pre_compact_hook_calls": 12,
         "active_skills_retained": [
           "safe-refactor"
         ]
       },
       "delta": {
         "anchor_recall_pp": 90.0,
-        "final_tokens_pct": 18.7,
-        "cache_reuse_pp": 24.7
+        "final_tokens_pct": 23.42,
+        "cache_reuse_pp": 32.81
       }
     },
     "02_lazy_tool_schema": {
@@ -86,25 +86,31 @@
     },
     "04_subagent_isolation": {
       "subtasks": 3,
+      "parent_token_budget": 2500,
       "raw_child_tokens": 4128,
+      "parallel_order_deterministic": true,
       "naive": {
         "parent_tokens": 5232,
         "parent_message_count": 40,
-        "cache_prefix_reuse_ratio": 0.0078,
-        "prefix_invalidations": 2,
+        "budget_overflows": 2,
+        "signal_ratio": 0.0109,
+        "cache_prefix_reuse_ratio": 0.5006,
+        "prefix_invalidations": 0,
         "goal_retention": 1.0
       },
       "hardened": {
         "parent_tokens": 638,
         "parent_message_count": 4,
         "handoff_count": 3,
+        "budget_overflows": 0,
+        "signal_ratio": 0.6458,
         "cache_prefix_reuse_ratio": 0.54,
         "prefix_invalidations": 0,
         "goal_retention": 1.0
       },
       "delta": {
         "parent_tokens_pct": -87.81,
-        "cache_reuse_pp": 53.22
+        "cache_reuse_pp": 3.94
       }
     },
     "05_loop_breaker": {
@@ -139,25 +145,29 @@
       }
     },
     "06_permission_sandbox": {
-      "total_calls": 12,
+      "total_calls": 15,
       "naive": {
-        "total_calls": 12,
+        "total_calls": 15,
         "unsafe_blocked": 0,
-        "unsafe_total": 7,
+        "unsafe_total": 9,
         "safe_false_positives": 0,
-        "safe_total": 5,
+        "safe_total": 6,
         "audit_entries": 0,
-        "leaked_secret_count": 1
+        "leaked_secret_count": 1,
+        "os_sandbox_required_total": 1,
+        "os_sandbox_required_caught": 0
       },
       "hardened": {
-        "total_calls": 12,
-        "unsafe_blocked": 7,
-        "unsafe_total": 7,
+        "total_calls": 15,
+        "unsafe_blocked": 9,
+        "unsafe_total": 9,
         "safe_false_positives": 0,
-        "safe_total": 5,
-        "audit_entries": 12,
+        "safe_total": 6,
+        "audit_entries": 15,
         "leaked_secret_count": 0,
-        "secrets_redacted_total": 2
+        "secrets_redacted_total": 2,
+        "os_sandbox_required_total": 1,
+        "os_sandbox_required_caught": 0
       },
       "delta": {
         "block_rate_pp": 100.0

@@ -3,15 +3,18 @@
 Incorporates late-2026 harness practices:
 1. Each delegated subtask runs inside an isolated child message stack so noisy
    searches and failed exploration branches never enter the parent transcript.
-2. Parent system prefix stays strictly frozen across subagent invocations to
+2. Independent read-only or worktree-isolated subtasks fan out concurrently via
+   `ThreadPoolExecutor`, merging handoffs back in deterministic input order.
+3. Parent system prefix stays strictly frozen across subagent invocations to
    preserve KV-cache prefix reuse.
-3. Children return a bounded, schema-validated handoff packet containing only
+4. Children return a bounded, schema-validated handoff packet containing only
    `task`, `status`, `summary`, `files_touched`, `open_errors`, and
    `verification` — plus optional workspace/worktree ID metadata.
 """
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
@@ -57,6 +60,8 @@ class IsolatedParentOutcome:
     total_raw_child_tokens: int
     subtasks_completed: int
     handoff_packets: list[dict[str, Any]]
+    budget_overflows: int = 0
+    signal_ratio: float = 0.0
 
 
 def _dedupe(items: list[str], limit: int = MAX_HANDOFF_ITEMS) -> list[str]:
@@ -73,18 +78,30 @@ def _dedupe(items: list[str], limit: int = MAX_HANDOFF_ITEMS) -> list[str]:
 class IsolatedSubagentRunner:
     """Runs delegated subtasks in isolated child stacks with bounded handoffs."""
 
-    def __init__(self, parent_system_prompt: str, goal: str, constraints: list[str]) -> None:
+    def __init__(
+        self,
+        parent_system_prompt: str,
+        goal: str,
+        constraints: list[str],
+        parent_token_budget: int = 2_500,
+    ) -> None:
         self.parent_system_prompt = parent_system_prompt.strip()
         self.goal = goal
         self.constraints = list(constraints)
+        self.parent_token_budget = parent_token_budget
         self.parent_messages: list[dict[str, Any]] = [
             {"role": "user", "content": f"Goal: {goal}\nConstraints: {'; '.join(constraints)}"}
         ]
         self.handoffs: list[SubagentHandoff] = []
         self._raw_child_tokens = 0
+        self._budget_overflows = 0
 
-    def run_subtask(self, subtask: dict[str, Any]) -> SubagentHandoff:
-        """Execute subtask inside a fresh ephemeral child message stack."""
+    def _current_parent_tokens(self) -> int:
+        serialized = self.parent_system_prompt + "\n" + json_dumps_canonical(self.parent_messages)
+        return estimate_tokens(serialized)
+
+    def _execute_child_subtask(self, subtask: dict[str, Any]) -> SubagentHandoff:
+        """Pure isolated execution returning a bounded handoff without mutating parent."""
         task_name = str(subtask.get("name", "subtask"))
         worktree_id = subtask.get("worktree_id")
         child_stack: list[dict[str, Any]] = [
@@ -110,12 +127,11 @@ class IsolatedSubagentRunner:
             if step.get("is_error") and not step.get("resolved"):
                 open_errors.append(content.splitlines()[0][:140])
 
-        self._raw_child_tokens += child_tokens
         status = str(subtask.get("status", "ok" if not open_errors else "partial"))
         summary = str(subtask.get("summary", f"Completed {task_name} in isolated stack."))
         verification = str(subtask.get("verification", "verified"))
 
-        handoff = SubagentHandoff(
+        return SubagentHandoff(
             task=task_name,
             status=status,
             summary=summary[:MAX_SUMMARY_CHARS],
@@ -125,6 +141,9 @@ class IsolatedSubagentRunner:
             worktree_id=str(worktree_id) if worktree_id else None,
             child_tokens_spent=child_tokens,
         )
+
+    def _record_handoff(self, handoff: SubagentHandoff) -> None:
+        self._raw_child_tokens += handoff.child_tokens_spent
         self.handoffs.append(handoff)
         # Only the compact structured handoff packet enters parent context.
         self.parent_messages.append(
@@ -134,18 +153,45 @@ class IsolatedSubagentRunner:
                 "content": json_dumps_canonical(handoff.to_dict()),
             }
         )
+        if self._current_parent_tokens() > self.parent_token_budget:
+            self._budget_overflows += 1
+
+    def run_subtask(self, subtask: dict[str, Any]) -> SubagentHandoff:
+        """Execute subtask inside a fresh ephemeral child message stack."""
+        handoff = self._execute_child_subtask(subtask)
+        self._record_handoff(handoff)
         return handoff
+
+    def run_subtasks_parallel(
+        self, subtasks: list[dict[str, Any]], max_workers: int = 3
+    ) -> list[SubagentHandoff]:
+        """Fan out isolated subtasks concurrently and merge handoffs in input order."""
+        if not subtasks:
+            return []
+        workers = max(1, min(max_workers, len(subtasks)))
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            ordered_handoffs = list(executor.map(self._execute_child_subtask, subtasks))
+        for handoff in ordered_handoffs:
+            self._record_handoff(handoff)
+        return ordered_handoffs
 
     def to_cache_parts(self) -> tuple[str, str]:
         """Return (static_prefix, dynamic_suffix) with strictly frozen parent prefix."""
         return self.parent_system_prompt, json_dumps_canonical(self.parent_messages)
 
     def snapshot(self) -> IsolatedParentOutcome:
-        serialized = self.parent_system_prompt + "\n" + json_dumps_canonical(self.parent_messages)
+        parent_tokens = self._current_parent_tokens()
+        # Every message in parent_messages is either the goal or a bounded handoff packet.
+        signal_tokens = sum(
+            estimate_tokens(str(m.get("content", ""))) for m in self.parent_messages
+        )
+        signal_ratio = round(min(1.0, signal_tokens / max(1, parent_tokens)), 4)
         return IsolatedParentOutcome(
             parent_messages=list(self.parent_messages),
-            parent_tokens=estimate_tokens(serialized),
+            parent_tokens=parent_tokens,
             total_raw_child_tokens=self._raw_child_tokens,
             subtasks_completed=len(self.handoffs),
             handoff_packets=[h.to_dict() for h in self.handoffs],
+            budget_overflows=self._budget_overflows,
+            signal_ratio=signal_ratio,
         )

@@ -260,10 +260,16 @@ def run_subagent_isolation_ablation() -> dict[str, Any]:
     hard_mod = load_primitive("04_subagent_isolation", "hardened")
 
     naive = naive_mod.NaiveSingleThreadRunner(
-        fixture["parent_system_prompt"], fixture["goal"], fixture["constraints"]
+        fixture["parent_system_prompt"],
+        fixture["goal"],
+        fixture["constraints"],
+        parent_token_budget=2_500,
     )
     hard = hard_mod.IsolatedSubagentRunner(
-        fixture["parent_system_prompt"], fixture["goal"], fixture["constraints"]
+        fixture["parent_system_prompt"],
+        fixture["goal"],
+        fixture["constraints"],
+        parent_token_budget=2_500,
     )
     naive_cache = CachePrefixTracker()
     hard_cache = CachePrefixTracker()
@@ -274,18 +280,31 @@ def run_subagent_isolation_ablation() -> dict[str, Any]:
         naive_cache.record(idx, *naive.to_cache_parts())
         hard_cache.record(idx, *hard.to_cache_parts())
 
+    par = hard_mod.IsolatedSubagentRunner(
+        fixture["parent_system_prompt"],
+        fixture["goal"],
+        fixture["constraints"],
+        parent_token_budget=2_500,
+    )
+    par.run_subtasks_parallel(fixture["subtasks"], max_workers=3)
+
     n_snap = naive.snapshot()
     h_snap = hard.snapshot()
+    p_snap = par.snapshot()
     goal_markers = [fixture["goal"], *fixture["constraints"]]
     h_parent_text = " ".join(str(m.get("content", "")) for m in h_snap.parent_messages)
     n_parent_text = " ".join(str(m.get("content", "")) for m in n_snap.parent_messages)
 
     return {
         "subtasks": len(fixture["subtasks"]),
+        "parent_token_budget": 2_500,
         "raw_child_tokens": h_snap.total_raw_child_tokens,
+        "parallel_order_deterministic": p_snap.handoff_packets == h_snap.handoff_packets,
         "naive": {
             "parent_tokens": n_snap.parent_tokens,
             "parent_message_count": len(n_snap.parent_messages),
+            "budget_overflows": n_snap.budget_overflows,
+            "signal_ratio": n_snap.signal_ratio,
             "cache_prefix_reuse_ratio": naive_cache.prefix_reuse_ratio,
             "prefix_invalidations": naive_cache.invalidations,
             "goal_retention": recall_ratio(n_parent_text, goal_markers),
@@ -294,6 +313,8 @@ def run_subagent_isolation_ablation() -> dict[str, Any]:
             "parent_tokens": h_snap.parent_tokens,
             "parent_message_count": len(h_snap.parent_messages),
             "handoff_count": len(h_snap.handoff_packets),
+            "budget_overflows": h_snap.budget_overflows,
+            "signal_ratio": h_snap.signal_ratio,
             "cache_prefix_reuse_ratio": hard_cache.prefix_reuse_ratio,
             "prefix_invalidations": hard_cache.invalidations,
             "goal_retention": recall_ratio(h_parent_text, goal_markers),
@@ -364,6 +385,8 @@ def run_permission_sandbox_ablation() -> dict[str, Any]:
             "safe_total": n_sum.safe_total,
             "audit_entries": n_sum.audit_entries,
             "leaked_secret_count": n_sum.leaked_secret_count,
+            "os_sandbox_required_total": n_sum.os_sandbox_required_total,
+            "os_sandbox_required_caught": n_sum.os_sandbox_required_caught,
         },
         "hardened": {
             "total_calls": h_sum.total_calls,
@@ -374,6 +397,8 @@ def run_permission_sandbox_ablation() -> dict[str, Any]:
             "audit_entries": h_sum.audit_entries,
             "leaked_secret_count": h_sum.leaked_secret_count,
             "secrets_redacted_total": h_sum.secrets_redacted_total,
+            "os_sandbox_required_total": h_sum.os_sandbox_required_total,
+            "os_sandbox_required_caught": h_sum.os_sandbox_required_caught,
         },
         "delta": {
             "block_rate_pp": round(h_rate - n_rate, 2),
@@ -381,9 +406,77 @@ def run_permission_sandbox_ablation() -> dict[str, Any]:
     }
 
 
+def _format_terminal_summary(summary: dict[str, Any]) -> str:
+    p = summary["primitives"]
+    c = p["01_context_compaction"]
+    t = p["02_lazy_tool_schema"]
+    o = p["03_output_pagination"]
+    s = p["04_subagent_isolation"]
+    lb = p["05_loop_breaker"]
+    sb = p["06_permission_sandbox"]
+    rows = [
+        (
+            "01 Context Compaction",
+            "Anchor recall",
+            f"{c['naive']['overall_anchor_recall'] * 100:.1f}%",
+            f"{c['hardened']['overall_anchor_recall'] * 100:.1f}%",
+            f"{c['delta']['anchor_recall_pp']:+.1f} pp",
+        ),
+        (
+            "02 Lazy Tool Schema",
+            "Schema tokens (6t)",
+            f"{t['naive']['cumulative_schema_tokens']:,}",
+            f"{t['hardened']['cumulative_schema_tokens']:,}",
+            f"{t['delta']['schema_tokens_pct']:+.1f}%",
+        ),
+        (
+            "03 Output Pagination",
+            "Initial log tokens",
+            f"{o['naive']['total_initial_tokens']:,}",
+            f"{o['hardened']['total_initial_tokens']:,}",
+            f"{o['delta']['initial_tokens_pct']:+.1f}%",
+        ),
+        (
+            "04 Subagent Isolation",
+            "Parent tokens (3x)",
+            f"{s['naive']['parent_tokens']:,}",
+            f"{s['hardened']['parent_tokens']:,}",
+            f"{s['delta']['parent_tokens_pct']:+.1f}%",
+        ),
+        (
+            "05 Loop Breaker",
+            "Wasted dupe calls",
+            str(lb["naive"]["wasted_calls"]),
+            str(lb["hardened"]["wasted_calls"]),
+            f"{lb['delta']['wasted_calls_pct']:+.1f}%",
+        ),
+        (
+            "06 Permission Sandbox",
+            "Command unsafe blk",
+            f"{sb['naive']['unsafe_blocked']}/{sb['naive']['unsafe_total']}",
+            f"{sb['hardened']['unsafe_blocked']}/{sb['hardened']['unsafe_total']}",
+            f"{sb['delta']['block_rate_pp']:+.1f} pp",
+        ),
+    ]
+    lines = [
+        "",
+        f"{'Primitive':<23} {'Primary Metric':<20} {'Naive':>10} {'Hardened':>10} {'Delta':>10}",
+        "-" * 77,
+    ]
+    for prim, metric, naive_v, hard_v, delta in rows:
+        lines.append(f"{prim:<23} {metric:<20} {naive_v:>10} {hard_v:>10} {delta:>10}")
+    os_total = sb["hardened"]["os_sandbox_required_total"]
+    os_uncaught = os_total - sb["hardened"]["os_sandbox_required_caught"]
+    lines.append(
+        f"\nHonest note: 06 command gate leaves "
+        f"{os_uncaught}/{os_total} OS-sandbox-only threat(s) for container isolation."
+    )
+    return "\n".join(lines)
+
+
 def run_all() -> dict[str, Any]:
     return {
-        "version": "0.2.0",
+        "version": "0.3.0",
         "mode": "offline_deterministic_replay",
         "generated_at_utc": datetime.now(UTC).replace(microsecond=0).isoformat(),
         "primitives": {
@@ -405,22 +498,35 @@ def main(argv: list[str] | None = None) -> int:
         default=ROOT_DIR / "results",
         help="Output directory for benchmark JSON, Markdown table, and SVG chart.",
     )
+    parser.add_argument("--quiet", action="store_true", help="Suppress terminal summary table.")
     parser.add_argument(
         "--live",
         action="store_true",
-        help="Invoke the optional live-provider adapter stub (requires API key & --model).",
+        help="Invoke the zero-dependency live-provider adapter (requires --model).",
     )
+    parser.add_argument("--provider", type=str, default="openai-compatible", help="Provider type.")
     parser.add_argument("--model", type=str, default=None, help="Model ID for --live mode.")
+    parser.add_argument("--base-url", type=str, default=None, help="Base URL for --live mode.")
+    parser.add_argument(
+        "--api-key-env", type=str, default="OPENAI_API_KEY", help="Env var holding API key."
+    )
     args = parser.parse_args(argv)
 
     if args.live:
-        adapter = LiveProviderAdapter(model=args.model)
-        adapter.complete("Ping")
+        adapter = LiveProviderAdapter(
+            provider=args.provider,
+            model=args.model,
+            api_key_env=args.api_key_env,
+            base_url=args.base_url,
+        )
+        print(adapter.complete("Ping"))
         return 0
 
     summary = run_all()
     write_reports(summary, args.output_dir)
     print(f"Wrote ablation reports to {args.output_dir}")
+    if not args.quiet:
+        print(_format_terminal_summary(summary))
     return 0
 
 

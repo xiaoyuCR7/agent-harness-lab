@@ -25,7 +25,7 @@ def test_runner_produces_all_reports_for_six_primitives(tmp_path: Path) -> None:
     assert chart_path.exists()
 
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
-    assert summary["version"] == "0.2.0"
+    assert summary["version"] == "0.3.0"
     assert summary["mode"] == "offline_deterministic_replay"
 
     prims = summary["primitives"]

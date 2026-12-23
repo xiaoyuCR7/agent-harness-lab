@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-harness-lab"
-version = "0.2.0"
+version = "0.3.0"
 description = "Zero-framework Python primitives and offline deterministic replay ablations for coding-agent harnesses."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -22,7 +22,7 @@ dev = [
 agent-harness-bench = "eval.runner:main"
 
 [tool.setuptools.packages.find]
-include = ["primitives*", "eval*", "fixtures*"]
+include = ["primitives*", "eval*", "fixtures*", "examples*"]
 
 [tool.ruff]
 line-length = 100
@@ -38,3 +38,4 @@ addopts = "-ra"
 
 [tool.ruff.lint.per-file-ignores]
 "eval/report.py" = ["E501"]
+"scripts/generate_assets.py" = ["E501"]

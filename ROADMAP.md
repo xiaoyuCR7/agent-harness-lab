@@ -13,8 +13,16 @@
 - `primitives/06_permission_sandbox/` — Unconstrained shell vs. fail-closed policy gate, path containment, secret redaction, and audit log.
 - Full 7-chapter bilingual engineering tutorial series in `docs/en/` and `docs/zh-CN/`.
 
-## Future Ideas (v0.3.0+)
+## Shipped in v0.3.0
 
-- Optional live-provider benchmark adapter plugins (OpenAI-compatible / Anthropic-compatible / local Ollama) behind explicit `--live` flags.
-- Interactive trajectory inspector for replaying recorded session cassettes offline.
+- **Integrated 6-primitive agent (`examples/mini_harness_agent.py`)** + colorful side-by-side `make demo` and terminal table output from `make bench`.
+- **Zero-dependency live-provider adapter (`eval/metrics.py` `LiveProviderAdapter`)** using stdlib `urllib.request` for OpenAI-compatible, DeepSeek, keyless local Ollama, and Anthropic `/v1/messages`.
+- **Honest non-strawman baselines:** Removed `[turns=N]` mutation in `04_subagent_isolation/naive.py`, added deterministic `ThreadPoolExecutor` parallel fan-out, strengthened `06_permission_sandbox/hardened.py` with `shlex` argv allowlisting + shell chaining blocking + explicit OS-sandbox boundary reporting, and diversified `fixtures/refactoring_session.json`.
+- **Visual showcase assets (`assets/`):** Panoramic 3-loop `harness_architecture.svg`, split-screen `demo_comparison.gif`, and `1280×640` GitHub `social_preview.png`.
+- **Deep-dive bilingual tutorials (250–380 lines per chapter):** Added `edit_file` & Bash trade-offs, 4-layer memory hierarchy, `git worktree` playbook, reset-on-edit + JSONL cassettes, copy-pasteable `PreToolUse`/`BeforeTool` hook + Docker/`bwrap`/Seatbelt recipes, CI regression gate, and runnable 1-line mini-exercises with collapsible `<details>` answers.
+
+## Future Ideas (v0.4.0+)
+
+- Published bilingual documentation site (GitHub Pages + VitePress / MkDocs Material) and interactive trajectory viewer.
 - Multi-model cross-fit ablation matrix measuring scaffold overhead across heterogeneous model families.
+- Community-contributed `recipes/` pack for additional agent runtimes and CI systems.

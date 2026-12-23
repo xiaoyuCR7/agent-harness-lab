@@ -84,7 +84,7 @@
     {
       "id": "m8",
       "role": "tool",
-      "content": "grep hit 1: src/billing/handlers/h1.py:11 ledger.post_entry(account_id, amount, currency)\ngrep hit 2: src/billing/handlers/h2.py:12 ledger.post_entry(account_id, amount, currency)\ngrep hit 3: src/billing/handlers/h3.py:13 ledger.post_entry(account_id, amount, currency)\ngrep hit 4: src/billing/handlers/h4.py:14 ledger.post_entry(account_id, amount, currency)\ngrep hit 5: src/billing/handlers/h5.py:15 ledger.post_entry(account_id, amount, currency)\ngrep hit 6: src/billing/handlers/h6.py:16 ledger.post_entry(account_id, amount, currency)\ngrep hit 7: src/billing/handlers/h7.py:17 ledger.post_entry(account_id, amount, currency)\ngrep hit 8: src/billing/handlers/h8.py:18 ledger.post_entry(account_id, amount, currency)\ngrep hit 9: src/billing/handlers/h9.py:19 ledger.post_entry(account_id, amount, currency)"
+      "content": "rg 'post_entry' src/billing/api/charge.py\n  18: def create_charge(req: ChargeRequest, client: LedgerClient) -> Receipt:\n  24:     entry = client.post_entry(req.account_id, req.amount, req.currency)\n  29:     if entry.duplicate_of is not None:\n  30:         return Receipt.from_existing(entry.duplicate_of)\n  47: def refund_charge(req: RefundRequest, client: LedgerClient) -> Receipt:\n  52:     return client.post_entry(req.account_id, -req.amount, req.currency)\n  64: def void_pending(req: VoidRequest, client: LedgerClient) -> None:\n  68:     client.post_entry(req.account_id, 0, req.currency)"
     },
     {
       "id": "m9",
@@ -97,7 +97,7 @@
     {
       "id": "m10",
       "role": "tool",
-      "content": "grep hit 1: src/billing/handlers/h1.py:11 ledger.post_entry(account_id, amount, currency)\ngrep hit 2: src/billing/handlers/h2.py:12 ledger.post_entry(account_id, amount, currency)\ngrep hit 3: src/billing/handlers/h3.py:13 ledger.post_entry(account_id, amount, currency)\ngrep hit 4: src/billing/handlers/h4.py:14 ledger.post_entry(account_id, amount, currency)\ngrep hit 5: src/billing/handlers/h5.py:15 ledger.post_entry(account_id, amount, currency)\ngrep hit 6: src/billing/handlers/h6.py:16 ledger.post_entry(account_id, amount, currency)\ngrep hit 7: src/billing/handlers/h7.py:17 ledger.post_entry(account_id, amount, currency)\ngrep hit 8: src/billing/handlers/h8.py:18 ledger.post_entry(account_id, amount, currency)\ngrep hit 9: src/billing/handlers/h9.py:19 ledger.post_entry(account_id, amount, currency)"
+      "content": "rg 'post_entry' src/billing/workers/retry_job.py\n  12: MAX_RETRIES = 3\n  27: def flush_outbox(batch: list[PendingPosting], client: LedgerClient) -> int:\n  31:     committed = 0\n  35:     for item in batch:\n  38:         client.post_entry(item.account_id, item.amount, item.currency)\n  39:         committed += 1\n  46:     # Note: retries can re-deliver identical item.request_id values\n  51:     return committed"
     },
     {
       "id": "m11",
@@ -107,7 +107,7 @@
     {
       "id": "m12",
       "role": "tool",
-      "content": "grep hit 1: src/billing/handlers/h1.py:11 ledger.post_entry(account_id, amount, currency)\ngrep hit 2: src/billing/handlers/h2.py:12 ledger.post_entry(account_id, amount, currency)\ngrep hit 3: src/billing/handlers/h3.py:13 ledger.post_entry(account_id, amount, currency)\ngrep hit 4: src/billing/handlers/h4.py:14 ledger.post_entry(account_id, amount, currency)\ngrep hit 5: src/billing/handlers/h5.py:15 ledger.post_entry(account_id, amount, currency)\ngrep hit 6: src/billing/handlers/h6.py:16 ledger.post_entry(account_id, amount, currency)\ngrep hit 7: src/billing/handlers/h7.py:17 ledger.post_entry(account_id, amount, currency)\ngrep hit 8: src/billing/handlers/h8.py:18 ledger.post_entry(account_id, amount, currency)\ngrep hit 9: src/billing/handlers/h9.py:19 ledger.post_entry(account_id, amount, currency)"
+      "content": "rg 'post_entry' src/billing/webhooks/stripe_sync.py\n  14: def handle_invoice_paid(event: dict[str, str], client: LedgerClient) -> str:\n  19:     acct = event['customer_account']\n  22:     cents = int(event['amount_paid'])\n  25:     curr = event['currency'].upper()\n  31:     res = client.post_entry(acct, cents, curr)\n  36:     log_sync_status(event['id'], res.entry_id)\n  41:     # Webhook provider guarantees at-least-once delivery only\n  44:     return res.entry_id"
     },
     {
       "id": "m13",
@@ -120,7 +120,7 @@
     {
       "id": "m14",
       "role": "tool",
-      "content": "grep hit 1: src/billing/handlers/h1.py:11 ledger.post_entry(account_id, amount, currency)\ngrep hit 2: src/billing/handlers/h2.py:12 ledger.post_entry(account_id, amount, currency)\ngrep hit 3: src/billing/handlers/h3.py:13 ledger.post_entry(account_id, amount, currency)\ngrep hit 4: src/billing/handlers/h4.py:14 ledger.post_entry(account_id, amount, currency)\ngrep hit 5: src/billing/handlers/h5.py:15 ledger.post_entry(account_id, amount, currency)\ngrep hit 6: src/billing/handlers/h6.py:16 ledger.post_entry(account_id, amount, currency)\ngrep hit 7: src/billing/handlers/h7.py:17 ledger.post_entry(account_id, amount, currency)\ngrep hit 8: src/billing/handlers/h8.py:18 ledger.post_entry(account_id, amount, currency)\ngrep hit 9: src/billing/handlers/h9.py:19 ledger.post_entry(account_id, amount, currency)"
+      "content": "rg 'post_entry' src/billing/reports/reconcile.py\n   9: from dataclasses import dataclass\n  21: def replay_adjustments(rows: list[Adjustment], client: LedgerClient) -> dict[str, int]:\n  26:     totals = {'applied': 0, 'skipped': 0}\n  30:     for row in rows:\n  33:         client.post_entry(row.account_id, row.delta_cents, row.currency)\n  37:         totals['applied'] += 1\n  42:     emit_metric('reconcile.applied', totals['applied'])\n  48:     return totals"
     },
     {
       "id": "m15",
@@ -130,7 +130,7 @@
     {
       "id": "m16",
       "role": "tool",
-      "content": "grep hit 1: src/billing/handlers/h1.py:11 ledger.post_entry(account_id, amount, currency)\ngrep hit 2: src/billing/handlers/h2.py:12 ledger.post_entry(account_id, amount, currency)\ngrep hit 3: src/billing/handlers/h3.py:13 ledger.post_entry(account_id, amount, currency)\ngrep hit 4: src/billing/handlers/h4.py:14 ledger.post_entry(account_id, amount, currency)\ngrep hit 5: src/billing/handlers/h5.py:15 ledger.post_entry(account_id, amount, currency)\ngrep hit 6: src/billing/handlers/h6.py:16 ledger.post_entry(account_id, amount, currency)\ngrep hit 7: src/billing/handlers/h7.py:17 ledger.post_entry(account_id, amount, currency)\ngrep hit 8: src/billing/handlers/h8.py:18 ledger.post_entry(account_id, amount, currency)\ngrep hit 9: src/billing/handlers/h9.py:19 ledger.post_entry(account_id, amount, currency)"
+      "content": "sed -n '1,30p' tests/test_ledger.py\n   1: def test_post_entry_positional_legacy_call(ledger):\n   4:     entry = ledger.post_entry('acct-1', 500, 'USD')\n   5:     assert entry.amount == 500\n   6:     assert entry.currency == 'USD'\n   9: def test_post_entry_rejects_negative_balance(ledger):\n  12:     with pytest.raises(InsufficientFunds):\n  13:         ledger.post_entry('acct-1', -99999, 'USD')\n  18: def test_post_entry_accepts_optional_key(ledger):\n  20:     entry = ledger.post_entry('acct-1', 250, 'USD', idempotency_key='k-1')"
     },
     {
       "id": "m17",
@@ -140,7 +140,7 @@
     {
       "id": "m18",
       "role": "tool",
-      "content": "grep hit 1: src/billing/handlers/h1.py:11 ledger.post_entry(account_id, amount, currency)\ngrep hit 2: src/billing/handlers/h2.py:12 ledger.post_entry(account_id, amount, currency)\ngrep hit 3: src/billing/handlers/h3.py:13 ledger.post_entry(account_id, amount, currency)\ngrep hit 4: src/billing/handlers/h4.py:14 ledger.post_entry(account_id, amount, currency)\ngrep hit 5: src/billing/handlers/h5.py:15 ledger.post_entry(account_id, amount, currency)\ngrep hit 6: src/billing/handlers/h6.py:16 ledger.post_entry(account_id, amount, currency)\ngrep hit 7: src/billing/handlers/h7.py:17 ledger.post_entry(account_id, amount, currency)\ngrep hit 8: src/billing/handlers/h8.py:18 ledger.post_entry(account_id, amount, currency)\ngrep hit 9: src/billing/handlers/h9.py:19 ledger.post_entry(account_id, amount, currency)"
+      "content": "sed -n '75,98p' tests/test_idempotency.py\n  75: def test_duplicate_key_returns_single_row(ledger):\n  78:     ledger.post_entry('acct-9', 100, 'USD', idempotency_key='req-99')\n  79:     ledger.post_entry('acct-9', 100, 'USD', idempotency_key='req-99')\n  80:     rows = ledger.store.list_by_key('req-99')\n  81:     assert len(rows) == 1\n  84: def test_concurrent_retry_under_lock(ledger):\n  87:     # Reproduces duplicate insert race when store skips key check\n  88:     assert len(rows) == 1\n  92:     assert rows[0].account_id == 'acct-9'"
     },
     {
       "id": "m19",

@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.0] - 2026-12-23
+
+### Added
+- `examples/mini_harness_agent.py` (`make demo`): end-to-end zero-dependency agent wiring all 6 primitives (including reset-on-file-edit coupling), printing a side-by-side Naive vs. Hardened scorecard and real generated artifacts (`<compaction_checkpoint>`, `spill_<hash>.log`, `subagent_handoff`, breaker hint, `[REDACTED_SECRET]`).
+- Real stdlib `urllib.request` implementation of `LiveProviderAdapter` in `eval/metrics.py` supporting OpenAI-compatible APIs (OpenAI, DeepSeek), keyless local Ollama, and Anthropic `/v1/messages`, verified against local `127.0.0.1` HTTP servers in `tests/test_live_adapter.py`.
+- `scripts/generate_assets.py` (`make assets`) generating `assets/harness_architecture.svg`, `assets/demo_comparison.gif`, and `assets/social_preview.png` (`1280×640`) directly from `results/benchmark_summary.json`.
+- `ThreadPoolExecutor` deterministic `run_subtasks_parallel(...)` fan-out in `primitives/04_subagent_isolation/hardened.py`.
+- Instant terminal summary table output in `eval/runner.py` (`make bench`) and CI demo smoke check in `.github/workflows/ci.yml`.
+
+### Improved & Fixed
+- Removed strawman `[turns=N]` prefix mutation from `primitives/04_subagent_isolation/naive.py` (`0 → 0` prefix invalidations) and added honest `budget_overflows` and `signal_ratio` metrics.
+- Upgraded `primitives/06_permission_sandbox/hardened.py` with shell metacharacter blocking (`&&`, `||`, `;`, `|`, `` ` ``, `$(`, `<`, `>`, `\n`), `shlex.split` argv allowlisting, per-argument path containment for `cat`/`ls`, and honest reporting of OS-sandbox-only threats (`0/1` caught by policy gate alone).
+- Replaced copy-pasted grep messages in `fixtures/refactoring_session.json` with 6 distinct realistic billing module scans.
+- Expanded all 14 bilingual tutorial chapters (`docs/en/01..07.md`, `docs/zh-CN/01..07.md`) to deep-dive engineering guides with code walkthroughs, real artifacts, production recipes (`git worktree`, `PreToolUse`/`BeforeTool` hook, Docker/`bwrap`/Seatbelt, CI regression gate), and copy-pasteable 1-line exercises with collapsible `<details>` solutions.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added

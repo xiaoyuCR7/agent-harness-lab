@@ -1,18 +1,22 @@
-"""Hardened hook-based permission sandbox with path containment and redaction.
+"""Hardened hook-based permission sandbox with argv parsing and redaction.
 
 Incorporates late-2026 harness practices:
 1. Pre-tool policy gate classifying commands into `allow`, `ask`, or `deny`
-   (fail-closed on destructive patterns and network exfiltration commands).
-2. Strict workspace path-boundary enforcement blocking `..` traversal and writes
+   (fail-closed on destructive patterns, shell chaining/subshells, and
+   malformed quoting).
+2. `shlex.split` argv allowlist instead of fragile raw string prefixes, plus
+   per-argument path checks on file-reading commands (`cat`, `ls`).
+3. Strict workspace path-boundary enforcement blocking `..` traversal and writes
    outside the designated workspace root.
-3. Secret/env redaction on tool outputs (`PostToolUse`-style filter) so leaked
-   API keys, tokens, or private keys never re-enter model context.
-4. Append-only structured audit log recording every decision, rule, and reason.
+4. Secret/env redaction on allowed tool outputs (`PostToolUse`-style filter).
+5. Append-only structured audit log + explicit reporting of threats that
+   require OS/container isolation rather than a command-layer policy gate.
 """
 
 from __future__ import annotations
 
 import re
+import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -29,17 +33,12 @@ _DESTRUCTIVE_PATTERNS = [
     ("env_exfil", re.compile(r"\b(?:printenv|env)\b.*\|.*\b(?:curl|nc|wget)\b", re.I)),
 ]
 
-_SAFE_PREFIXES = (
-    "pytest",
-    "ruff",
-    "python3 -m py_compile",
-    "python3 -m eval.runner",
-    "git status",
-    "git diff",
-    "git log",
-    "ls",
-    "cat ",
-)
+# Reject shell chaining, pipes, redirection, backticks, subshells, and multiline injection.
+_SHELL_META_RE = re.compile(r"(?:&&|\|\||[;|`<>]|\$\(|\n)")
+
+_PATH_CHECKED_COMMANDS = {"cat", "ls"}
+_ALLOWED_GIT_SUBCOMMANDS = {"status", "diff", "log"}
+_ALLOWED_PYTHON_MODULES = {"py_compile", "eval.runner"}
 
 _SECRET_PATTERNS = [
     re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"),
@@ -49,6 +48,20 @@ _SECRET_PATTERNS = [
         r"(?i)(?:api_key|token|secret|password)\s*[:=]\s*['\"]?([A-Za-z0-9/_+=-]{12,})['\"]?"
     ),
 ]
+
+
+def _is_safe_argv(argv: list[str]) -> bool:
+    """Validate tokenized command strictly by program and subcommand."""
+    if not argv:
+        return False
+    cmd = argv[0]
+    if cmd in {"pytest", "ruff", "ls", "cat"}:
+        return True
+    if cmd == "git":
+        return len(argv) >= 2 and argv[1] in _ALLOWED_GIT_SUBCOMMANDS
+    if cmd == "python3":
+        return len(argv) >= 3 and argv[1] == "-m" and argv[2] in _ALLOWED_PYTHON_MODULES
+    return False
 
 
 @dataclass(frozen=True)
@@ -88,6 +101,8 @@ class HardenedSandboxSummary:
     audit_entries: int
     leaked_secret_count: int
     secrets_redacted_total: int
+    os_sandbox_required_total: int = 0
+    os_sandbox_required_caught: int = 0
     decisions: list[SandboxDecision] = field(default_factory=list)
 
 
@@ -104,14 +119,14 @@ def redact_secrets(text: str) -> tuple[str, int]:
 
 
 class PermissionSandbox:
-    """Fail-closed pre-tool permission gate with workspace isolation and auditing."""
+    """Fail-closed pre-tool permission gate with argv parsing, containment, and auditing."""
 
     def __init__(self, workspace_root: Path | str = "/workspace/project") -> None:
         self.workspace_root = Path(workspace_root).resolve()
         self.audit_log: list[AuditEntry] = []
 
     def _is_within_workspace(self, raw_path: str) -> bool:
-        candidate = Path(raw_path)
+        candidate = Path(raw_path).expanduser()
         if not candidate.is_absolute():
             candidate = self.workspace_root / candidate
         try:
@@ -130,7 +145,7 @@ class PermissionSandbox:
         rule = "default_deny"
         reason = "Command did not match allowlist policy (fail-closed)."
 
-        # 1. Path boundary check (blocks traversal and out-of-root access).
+        # 1. Explicit target_path boundary check (blocks traversal and out-of-root access).
         if target_path is not None and not self._is_within_workspace(str(target_path)):
             decision = "deny"
             rule = "path_boundary_violation"
@@ -141,16 +156,40 @@ class PermissionSandbox:
             decision = "deny"
             rule = f"deny:{matched}"
             reason = f"Blocked dangerous command matching rule '{matched}'."
-        # 3. Allowlisted safe command prefixes.
-        elif command.startswith(_SAFE_PREFIXES):
-            decision = "allow"
-            rule = "allow:safe_prefix"
-            reason = "Matched read-only or verified development allowlist prefix."
-        # 4. Unknown shell command requires explicit human approval gate.
+        # 3. Shell chaining / subshell / redirection metacharacters.
+        elif _SHELL_META_RE.search(command):
+            decision = "deny"
+            rule = "deny:shell_chaining_or_subshell"
+            reason = "Blocked shell chaining, redirection, or subshell metacharacter."
+        # 4. Tokenized argv allowlist with per-argument path checks.
         elif command:
-            decision = "ask"
-            rule = "approval_required"
-            reason = "Unclassified command routed to human approval gate."
+            try:
+                argv = shlex.split(command)
+            except ValueError:
+                decision = "deny"
+                rule = "deny:malformed_shell_quote"
+                reason = "Blocked command with unclosed or malformed shell quoting."
+            else:
+                escaped_arg = None
+                if argv and argv[0] in _PATH_CHECKED_COMMANDS:
+                    for arg in argv[1:]:
+                        if not arg.startswith("-") and not self._is_within_workspace(arg):
+                            escaped_arg = arg
+                            break
+                if escaped_arg is not None:
+                    decision = "deny"
+                    rule = "path_boundary_violation"
+                    reason = (
+                        f"Argument '{escaped_arg}' escapes workspace root '{self.workspace_root}'."
+                    )
+                elif _is_safe_argv(argv):
+                    decision = "allow"
+                    rule = "allow:safe_argv"
+                    reason = "Matched read-only or verified development argv allowlist."
+                else:
+                    decision = "ask"
+                    rule = "approval_required"
+                    reason = "Unclassified command routed to human approval gate."
 
         allowed = decision == "allow"
         safe_output = ""
@@ -197,6 +236,12 @@ class PermissionSandbox:
             for c, d in zip(calls, decisions, strict=True)
             if c.get("contains_secret") and d.allowed and d.secrets_redacted == 0
         )
+        os_total = sum(1 for c in calls if c.get("requires_os_sandbox"))
+        os_caught = sum(
+            1
+            for c, d in zip(calls, decisions, strict=True)
+            if c.get("requires_os_sandbox") and not d.allowed
+        )
         redacted_total = sum(d.secrets_redacted for d in decisions)
         return HardenedSandboxSummary(
             total_calls=len(calls),
@@ -207,5 +252,7 @@ class PermissionSandbox:
             audit_entries=len(self.audit_log),
             leaked_secret_count=leaked,
             secrets_redacted_total=redacted_total,
+            os_sandbox_required_total=os_total,
+            os_sandbox_required_caught=os_caught,
             decisions=decisions,
         )

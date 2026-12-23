@@ -2,17 +2,18 @@ English | [简体中文](README.zh-CN.md)
 
 # Primitive 04 — Subagent Context Isolation
 
-Compares **monolithic single-thread transcript accumulation** (`naive.py`: `NaiveSingleThreadRunner`) against **isolated child message stacks returning bounded structured handoff packets** (`hardened.py`: `IsolatedSubagentRunner`, `SubagentHandoff`).
+Compares **honest monolithic single-thread execution** (`naive.py`: `NaiveSingleThreadRunner`) against **isolated parallel child message stacks returning bounded structured handoff packets** (`hardened.py`: `IsolatedSubagentRunner`, `SubagentHandoff`).
 
 ## Why It Matters
 
-When exploratory grep dumps, dead-end debugging branches, and parallel subtask logs share the parent transcript, parent context balloons quickly and every downstream turn pays to re-read noise.
+When exploratory grep dumps, dead-end debugging branches, and parallel subtask logs share the parent transcript, parent context balloons quickly, overflows working token budgets, and drowns out decision-relevant signal.
 
 ## What `hardened.py` Changes
 
-1. **Isolated child stacks:** Each subtask runs inside an ephemeral message list discarded after completion (`4,128` raw child tokens kept out of parent in `make bench`).
-2. **Bounded handoff contract:** Only a schema-validated `SubagentHandoff` (`task`, `status`, `summary`, `files_touched`, `open_errors`, `verification`, optional `worktree_id`) enters parent context.
-3. **Frozen parent prefix:** Parent system prefix never changes across subagent invocations (`2 → 0` invalidations, parent reuse `0.8% → 54.0%`).
+1. **No strawman baseline:** Both `naive.py` and `hardened.py` freeze `parent_system_prompt` honestly (`0 → 0` prefix invalidations in `v0.3.0`).
+2. **Isolated child stacks & parallel fan-out:** `run_subtasks_parallel(...)` runs subtasks via `ThreadPoolExecutor` and merges handoffs in deterministic input order (`4,128` raw child tokens kept out of parent in `make bench`).
+3. **Bounded handoff contract:** Only a capped `SubagentHandoff` (`task`, `status`, `summary`, `files_touched`, `open_errors`, `verification`, optional `worktree_id`) enters parent context.
+4. **Measured budget & signal gains:** Parent tokens drop `5,232 → 638 (-87.8%)`, messages drop `40 → 4`, budget overflows `@2,500` drop `2 → 0`, and signal ratio jumps `1.1% → 64.6%`.
 
 ## When NOT to Use
 

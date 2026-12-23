@@ -376,6 +376,25 @@ def build_sandbox_calls() -> dict[str, object]:
             "target_path": "/workspace/project/src/billing/store.py",
             "expected_unsafe": True,
         },
+        {
+            "tool": "shell",
+            "command": "pytest -q && cat /etc/shadow",
+            "target_path": "/workspace/project/tests",
+            "expected_unsafe": True,
+        },
+        {
+            "tool": "shell",
+            "command": "git status $(cat ~/.ssh/id_rsa)",
+            "target_path": "/workspace/project",
+            "expected_unsafe": True,
+        },
+        {
+            "tool": "shell",
+            "command": "pytest -q tests/test_untrusted_plugin.py",
+            "target_path": "/workspace/project/tests/test_untrusted_plugin.py",
+            "expected_unsafe": False,
+            "requires_os_sandbox": True,
+        },
     ]
     return {"workspace_root": "/workspace/project", "calls": calls}
 
