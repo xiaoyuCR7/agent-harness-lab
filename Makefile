@@ -1,11 +1,14 @@
 PYTHON ?= python3
 
-.PHONY: bench test lint format compile clean
+.PHONY: fixtures bench test lint format compile clean
 
-bench:
+fixtures:
+	$(PYTHON) fixtures/generate_fixtures.py
+
+bench: fixtures
 	$(PYTHON) -m eval.runner --output-dir results
 
-test:
+test: fixtures
 	pytest -q
 
 lint:
@@ -15,7 +18,7 @@ format:
 	ruff format --check .
 
 compile:
-	$(PYTHON) -m py_compile primitives/*.py primitives/*/*.py eval/*.py tests/*.py
+	$(PYTHON) -m py_compile primitives/*.py primitives/*/*.py eval/*.py fixtures/*.py tests/*.py
 
 clean:
 	rm -rf __pycache__ */__pycache__ */*/__pycache__ .pytest_cache .ruff_cache

@@ -10,9 +10,7 @@ from typing import Any
 
 # Deterministic word/code token approximation (no external tokenizer dependency).
 # Splits ASCII words, digits, punctuation clusters, and non-ASCII runs separately.
-_TOKEN_PATTERN = re.compile(
-    r"[A-Za-z_][A-Za-z0-9_]*|[0-9]+|[^\sA-Za-z0-9_]|[\t\n\r ]+"
-)
+_TOKEN_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9]+|[^\sA-Za-z0-9_]|[\t\n\r ]+")
 
 
 def estimate_tokens(text: str) -> int:
