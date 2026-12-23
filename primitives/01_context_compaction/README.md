@@ -1,3 +1,5 @@
+English | [简体中文](README.zh-CN.md)
+
 # Primitive 01 — Context Compaction
 
 Compares **naive sliding-window truncation** (`naive.py`) against **structured, anchor-preserving, cache-friendly compaction** (`hardened.py`).
@@ -16,7 +18,8 @@ In long multi-turn coding sessions, raw tail truncation silently drops early con
 ## Usage
 
 ```python
-from primitives.01_context_compaction.hardened import HardenedCompactor  # via load_primitive
-```
+from primitives import load_primitive
 
-Use `primitives.load_primitive("01_context_compaction", "hardened")` to import cleanly with the numeric directory name.
+hard_mod = load_primitive("01_context_compaction", "hardened")
+compactor = hard_mod.HardenedCompactor(system_prompt="...", token_budget=950, keep_last_n=6)
+```

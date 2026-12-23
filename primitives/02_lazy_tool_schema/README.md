@@ -1,3 +1,5 @@
+English | [简体中文](README.zh-CN.md)
+
 # Primitive 02 — Lazy Tool Schema Loading
 
 Compares **eager full-catalog injection** (`naive.py`) against **deferred tool discovery with append-only cache-stable loading** (`hardened.py`).

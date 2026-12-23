@@ -1,3 +1,5 @@
+English | [简体中文](README.zh-CN.md)
+
 # Primitive 03 — Output Pagination & Spill-to-Disk
 
 Compares **unbounded raw tool output dumps** (`naive.py`) against **head/tail previews + spill-to-disk handles + cursor-based pagination** (`hardened.py`).
