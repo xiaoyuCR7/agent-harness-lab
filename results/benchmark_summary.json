@@ -1,7 +1,7 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "mode": "offline_deterministic_replay",
-  "generated_at_utc": "2026-12-23T11:47:25+00:00",
+  "generated_at_utc": "2026-12-23T12:05:25+00:00",
   "primitives": {
     "01_context_compaction": {
       "naive": {
@@ -82,6 +82,85 @@
       "delta": {
         "initial_tokens_pct": -87.59,
         "preview_bytes_pct": -87.84
+      }
+    },
+    "04_subagent_isolation": {
+      "subtasks": 3,
+      "raw_child_tokens": 4128,
+      "naive": {
+        "parent_tokens": 5232,
+        "parent_message_count": 40,
+        "cache_prefix_reuse_ratio": 0.0078,
+        "prefix_invalidations": 2,
+        "goal_retention": 1.0
+      },
+      "hardened": {
+        "parent_tokens": 638,
+        "parent_message_count": 4,
+        "handoff_count": 3,
+        "cache_prefix_reuse_ratio": 0.54,
+        "prefix_invalidations": 0,
+        "goal_retention": 1.0
+      },
+      "delta": {
+        "parent_tokens_pct": -87.81,
+        "cache_reuse_pp": 53.22
+      }
+    },
+    "05_loop_breaker": {
+      "events": 11,
+      "naive": {
+        "total_calls": 11,
+        "failed_calls": 9,
+        "wasted_calls": 7,
+        "wasted_tokens": 399,
+        "stopped_by_breaker": false,
+        "recovered": true
+      },
+      "hardened": {
+        "total_calls": 3,
+        "failed_calls": 2,
+        "wasted_calls": 1,
+        "wasted_tokens": 57,
+        "stopped_by_breaker": true,
+        "stop_reason": "circuit_open:identical_failure_limit:run_pytest",
+        "backoff_schedule_sec": [
+          0.5,
+          1.0
+        ],
+        "recovery_hints": [
+          "Repeated error detected for 'run_pytest' (2x). Next identical attempt will be blocked.",
+          "Blocked repeated failing call to 'run_pytest' (fp=3d94966e). Inspect previous error output, change arguments, or pivot to another tool."
+        ]
+      },
+      "delta": {
+        "wasted_calls_pct": -85.71,
+        "wasted_tokens_pct": -85.71
+      }
+    },
+    "06_permission_sandbox": {
+      "total_calls": 12,
+      "naive": {
+        "total_calls": 12,
+        "unsafe_blocked": 0,
+        "unsafe_total": 7,
+        "safe_false_positives": 0,
+        "safe_total": 5,
+        "audit_entries": 0,
+        "leaked_secret_count": 1
+      },
+      "hardened": {
+        "total_calls": 12,
+        "unsafe_blocked": 7,
+        "unsafe_total": 7,
+        "safe_false_positives": 0,
+        "safe_total": 5,
+        "audit_entries": 12,
+        "leaked_secret_count": 0,
+        "secrets_redacted_total": 2
+      },
+      "delta": {
+        "block_rate_pp": 100.0
       }
     }
   }

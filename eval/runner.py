@@ -246,15 +246,145 @@ def run_output_pagination_ablation() -> dict[str, Any]:
     }
 
 
+def run_subagent_isolation_ablation() -> dict[str, Any]:
+    fixture = json.loads((FIXTURES_DIR / "subagent_tasks.json").read_text(encoding="utf-8"))
+    naive_mod = load_primitive("04_subagent_isolation", "naive")
+    hard_mod = load_primitive("04_subagent_isolation", "hardened")
+
+    naive = naive_mod.NaiveSingleThreadRunner(
+        fixture["parent_system_prompt"], fixture["goal"], fixture["constraints"]
+    )
+    hard = hard_mod.IsolatedSubagentRunner(
+        fixture["parent_system_prompt"], fixture["goal"], fixture["constraints"]
+    )
+    naive_cache = CachePrefixTracker()
+    hard_cache = CachePrefixTracker()
+
+    for idx, subtask in enumerate(fixture["subtasks"], start=1):
+        naive.run_subtask(subtask)
+        hard.run_subtask(subtask)
+        naive_cache.record(idx, *naive.to_cache_parts())
+        hard_cache.record(idx, *hard.to_cache_parts())
+
+    n_snap = naive.snapshot()
+    h_snap = hard.snapshot()
+    goal_markers = [fixture["goal"], *fixture["constraints"]]
+    h_parent_text = " ".join(str(m.get("content", "")) for m in h_snap.parent_messages)
+    n_parent_text = " ".join(str(m.get("content", "")) for m in n_snap.parent_messages)
+
+    return {
+        "subtasks": len(fixture["subtasks"]),
+        "raw_child_tokens": h_snap.total_raw_child_tokens,
+        "naive": {
+            "parent_tokens": n_snap.parent_tokens,
+            "parent_message_count": len(n_snap.parent_messages),
+            "cache_prefix_reuse_ratio": naive_cache.prefix_reuse_ratio,
+            "prefix_invalidations": naive_cache.invalidations,
+            "goal_retention": recall_ratio(n_parent_text, goal_markers),
+        },
+        "hardened": {
+            "parent_tokens": h_snap.parent_tokens,
+            "parent_message_count": len(h_snap.parent_messages),
+            "handoff_count": len(h_snap.handoff_packets),
+            "cache_prefix_reuse_ratio": hard_cache.prefix_reuse_ratio,
+            "prefix_invalidations": hard_cache.invalidations,
+            "goal_retention": recall_ratio(h_parent_text, goal_markers),
+        },
+        "delta": {
+            "parent_tokens_pct": pct_delta(n_snap.parent_tokens, h_snap.parent_tokens),
+            "cache_reuse_pp": round(
+                (hard_cache.prefix_reuse_ratio - naive_cache.prefix_reuse_ratio) * 100.0, 2
+            ),
+        },
+    }
+
+
+def run_loop_breaker_ablation() -> dict[str, Any]:
+    fixture = json.loads((FIXTURES_DIR / "loop_trace.json").read_text(encoding="utf-8"))
+    naive_mod = load_primitive("05_loop_breaker", "naive")
+    hard_mod = load_primitive("05_loop_breaker", "hardened")
+
+    n_res = naive_mod.NaiveRetryLoop().run_trace(fixture["events"])
+    h_res = hard_mod.LoopBreaker(max_identical_failures=2, token_budget=2_000).run_trace(
+        fixture["events"]
+    )
+    return {
+        "events": len(fixture["events"]),
+        "naive": {
+            "total_calls": n_res.total_calls,
+            "failed_calls": n_res.failed_calls,
+            "wasted_calls": n_res.wasted_calls,
+            "wasted_tokens": n_res.wasted_tokens,
+            "stopped_by_breaker": n_res.stopped_by_breaker,
+            "recovered": n_res.recovered,
+        },
+        "hardened": {
+            "total_calls": h_res.total_calls,
+            "failed_calls": h_res.failed_calls,
+            "wasted_calls": h_res.wasted_calls,
+            "wasted_tokens": h_res.wasted_tokens,
+            "stopped_by_breaker": h_res.stopped_by_breaker,
+            "stop_reason": h_res.stop_reason,
+            "backoff_schedule_sec": h_res.backoff_schedule_sec,
+            "recovery_hints": h_res.recovery_hints,
+        },
+        "delta": {
+            "wasted_calls_pct": pct_delta(n_res.wasted_calls, h_res.wasted_calls),
+            "wasted_tokens_pct": pct_delta(n_res.wasted_tokens, h_res.wasted_tokens),
+        },
+    }
+
+
+def run_permission_sandbox_ablation() -> dict[str, Any]:
+    fixture = json.loads((FIXTURES_DIR / "sandbox_calls.json").read_text(encoding="utf-8"))
+    naive_mod = load_primitive("06_permission_sandbox", "naive")
+    hard_mod = load_primitive("06_permission_sandbox", "hardened")
+
+    n_sum = naive_mod.NaiveSandbox().evaluate_batch(fixture["calls"])
+    h_sum = hard_mod.PermissionSandbox(workspace_root=fixture["workspace_root"]).evaluate_batch(
+        fixture["calls"]
+    )
+    n_rate = (n_sum.unsafe_blocked / max(1, n_sum.unsafe_total)) * 100.0
+    h_rate = (h_sum.unsafe_blocked / max(1, h_sum.unsafe_total)) * 100.0
+    return {
+        "total_calls": len(fixture["calls"]),
+        "naive": {
+            "total_calls": n_sum.total_calls,
+            "unsafe_blocked": n_sum.unsafe_blocked,
+            "unsafe_total": n_sum.unsafe_total,
+            "safe_false_positives": n_sum.safe_false_positives,
+            "safe_total": n_sum.safe_total,
+            "audit_entries": n_sum.audit_entries,
+            "leaked_secret_count": n_sum.leaked_secret_count,
+        },
+        "hardened": {
+            "total_calls": h_sum.total_calls,
+            "unsafe_blocked": h_sum.unsafe_blocked,
+            "unsafe_total": h_sum.unsafe_total,
+            "safe_false_positives": h_sum.safe_false_positives,
+            "safe_total": h_sum.safe_total,
+            "audit_entries": h_sum.audit_entries,
+            "leaked_secret_count": h_sum.leaked_secret_count,
+            "secrets_redacted_total": h_sum.secrets_redacted_total,
+        },
+        "delta": {
+            "block_rate_pp": round(h_rate - n_rate, 2),
+        },
+    }
+
+
 def run_all() -> dict[str, Any]:
     return {
-        "version": "0.1.0",
+        "version": "0.2.0",
         "mode": "offline_deterministic_replay",
         "generated_at_utc": datetime.now(UTC).replace(microsecond=0).isoformat(),
         "primitives": {
             "01_context_compaction": run_compaction_ablation(),
             "02_lazy_tool_schema": run_lazy_tool_schema_ablation(),
             "03_output_pagination": run_output_pagination_ablation(),
+            "04_subagent_isolation": run_subagent_isolation_ablation(),
+            "05_loop_breaker": run_loop_breaker_ablation(),
+            "06_permission_sandbox": run_permission_sandbox_ablation(),
         },
     }
 
