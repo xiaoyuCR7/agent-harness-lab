@@ -2,49 +2,56 @@ English | [简体中文](README.zh-CN.md)
 
 # Agent Harness Lab
 
-Zero-framework Python 3.11+ **Agent Harness primitives**, reproducible **offline deterministic replay ablations**, and a **bilingual production engineering tutorial series**.
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+![Zero Framework](https://img.shields.io/badge/dependencies-stdlib%20only-blue)
+![Offline Reproducible](https://img.shields.io/badge/benchmarks-offline%20deterministic-orange)
 
-Most coding-agent leaderboards rank models while treating the surrounding harness (the code that manages context, tools, retries, sandboxing, and handoffs) as an invisible constant. **Agent Harness Lab** isolates 6 flagship harness primitives into clean `naive.py` vs. `hardened.py` pairs so you can read, run, and compare them locally with **zero API keys**.
+> **The model is the driver. The harness is the vehicle.**
+
+Zero-framework Python 3.11+ **Agent Harness primitives**, reproducible **offline deterministic replay ablations**, and a **bilingual engineering tutorial series**. Every primitive comes as a readable `naive.py` vs. `hardened.py` pair you can run locally with **zero API keys**.
 
 ![Agent Harness Lab v0.2.0 Offline Deterministic Replay Ablations](results/ablation_chart.svg)
 
-## Quick Start (3 Steps)
+## Choose Your Path
 
-1. **Install optional dev tools** (core primitives use the Python 3.11+ standard library only):
-   ```bash
-   python3 -m pip install -e ".[dev]"
-   ```
-2. **Generate fixtures and run all 6 ablations** (zero network/API calls):
-   ```bash
-   make bench
-   ```
-   This runs `fixtures/generate_fixtures.py` and `python3 -m eval.runner --output-dir results`, updating:
-   - `results/benchmark_summary.json` — full structured metrics per primitive
-   - `results/benchmark_table.md` — human-readable summary table
-   - `results/ablation_chart.svg` — side-by-side Naive vs. Hardened chart
-3. **Run tests and linter**:
-   ```bash
-   make test    # pytest -q (unit + end-to-end checks)
-   make lint    # ruff check .
-   ```
+| Path | Time | What to Do | Goal |
+| :--- | :---: | :--- | :--- |
+| **Quick Taste** | 5 min | Run `make bench`, glance at the table below, open `results/ablation_chart.svg` | See the 6 failure modes and measured trade-offs at a glance |
+| **Core Mechanics** | 30 min | Read Chapters [01](docs/en/01-architecture-and-mental-model.md)–[03](docs/en/03-context-and-memory-engineering.md) and diff `primitives/01`–`03/{naive,hardened}.py` | Master context compaction, deferred tool loading, and spill-to-disk pagination |
+| **Full Engineer Deep Dive** | 2 hrs | Work through Chapters [01](docs/en/01-architecture-and-mental-model.md)–[07](docs/en/07-evaluation-observability-and-ops.md) and complete every **2-Minute Mini-Exercise** | Design isolated subagents, circuit breakers, fail-closed sandboxes, and offline regression gates |
+
+## Quick Start (Zero API Keys)
+
+```bash
+git clone https://github.com/xiaoyuCR7/agent-harness-lab.git
+cd agent-harness-lab
+python3 -m pip install -e ".[dev]"   # optional; core primitives use stdlib only
+make bench                           # regenerate fixtures & results/
+make test                            # pytest -q
+make lint                            # ruff check .
+```
+
+**Actual output from `make bench`:**
+
+```text
+python3 fixtures/generate_fixtures.py
+python3 -m eval.runner --output-dir results
+Wrote ablation reports to results
+```
+
+**Actual output from `pytest -q`:**
+
+```text
+..............                                                           [100%]
+14 passed in 0.48s
+```
 
 To wire a live LLM provider later, inspect `LiveProviderAdapter` in `eval/metrics.py` (`python3 -m eval.runner --live --model <model-id>`). Offline mode never touches the network.
 
-## What Offline Deterministic Replay Can — and Cannot — Measure
-
-| Offline Replay **Can** Measure Exactly | Offline Replay **Cannot** Measure |
-| :--- | :--- |
-| Deterministic token counts (`estimate_tokens` in `primitives/_common.py`) | Real provider tokenizer deltas or exact API billing totals |
-| KV-cache prefix reuse ratio and prefix invalidation counts (`CachePrefixTracker`) | Server-side cache eviction, TTL expiry, or latency jitter |
-| Constraint, file-edit, open-error, and active-skill anchor recall | Whether a live model *follows* a retained instruction |
-| Duplicate call fingerprints, backoff schedule, and breaker stops | Whether a live model pivots gracefully after a recovery hint |
-| Path-boundary blocks, secret redactions, false positives, and audit coverage | Novel indirect prompt-injection attacks not in the fixture |
-
-Use offline ablations as a fast, deterministic regression gate **before** spending API credits on live evaluations.
-
 ## Offline Deterministic Replay Results (`v0.2.0`)
 
-Measured directly by `make bench` (`mode: offline_deterministic_replay`) against deterministic fixtures in `fixtures/`. See [`results/benchmark_table.md`](results/benchmark_table.md) and [`results/benchmark_summary.json`](results/benchmark_summary.json).
+Measured directly by `make bench` (`mode: offline_deterministic_replay`) against checked-in fixtures in `fixtures/`. See [`results/benchmark_table.md`](results/benchmark_table.md) and [`results/benchmark_summary.json`](results/benchmark_summary.json).
 
 | Primitive | Primary Metric | Naive | Hardened | Change | Secondary Metric (Naive → Hardened) |
 | :--- | :--- | ---: | ---: | ---: | :--- |
@@ -62,15 +69,40 @@ Measured directly by `make bench` (`mode: offline_deterministic_replay`) against
 - **Why does `02 Lazy Tool Schema` cache-prefix reuse *ratio* drop (`83.1% → 75.2%`, `-7.9 pp`)?**  
   Reuse ratio is `reused_prefix_tokens / total_tokens_sent`. Naive re-sends a huge `~10K`-token tool catalog every turn, so a bigger fraction of its inflated total is "reused" — even while it wastes `61,152` schema tokens across 6 turns and suffers `1` prefix invalidation when a tool is added mid-session. Hardened sends only `16,832` total schema tokens (`-72.5%`) with `0` invalidations. Always read reuse ratio **alongside total tokens**.
 
+### What Offline Replay Can — and Cannot — Measure
+
+| Can Measure Exactly | Cannot Measure Directly |
+| :--- | :--- |
+| Deterministic token counts (`estimate_tokens`) | Real provider tokenizer deltas or exact API bills |
+| KV-cache prefix reuse ratio & invalidations (`CachePrefixTracker`) | Server-side cache eviction, TTL expiry, or latency jitter |
+| Constraint, file-edit, open-error, and skill anchor recall | Whether a live model *obeys* a retained constraint |
+| Duplicate fingerprints, backoff schedule, and breaker stops | Whether a live model pivots after a recovery hint |
+| Path-boundary blocks, secret redactions, false positives, audit logs | Novel indirect prompt-injection attacks outside the fixture |
+
 ## Engineering Tutorial Series (7 Chapters)
 
-1. [01 — Architecture & Mental Model](docs/en/01-architecture-and-mental-model.md) — Model vs. Harness, nested loops, the Scaffold Effect, lifecycle hooks, and verified late-2026 landscape.
-2. [02 — Tool Design & Schema Loading](docs/en/02-tool-design-and-schema-loading.md) — Atomic tools, idempotency, deferred `tool_search` (and HTTP payload vs. context window nuance), KV-cache trade-offs (Primitive `02`).
-3. [03 — Context & Memory Engineering](docs/en/03-context-and-memory-engineering.md) — Token budgeting, anchor-preserving compaction, `PreCompact`/`PreCompress` hooks, spill-to-disk pagination (Primitives `01` & `03`).
-4. [04 — Subagents, Async & Isolation](docs/en/04-subagents-async-and-isolation.md) — Isolated child stacks, handoff contracts, parallel fan-out, git worktrees (Primitive `04`).
-5. [05 — Control Loops, Retries & Budgets](docs/en/05-control-loops-retries-and-budgets.md) — Canonical fingerprinting, backoff, four-dimensional budgets, replay/resume/fork (Primitive `05`).
-6. [06 — Security, Permissions & Sandboxing](docs/en/06-security-permissions-and-sandboxing.md) — Indirect prompt-injection defense, `PreToolUse`/`BeforeTool` gates, path boundaries, secret redaction (Primitive `06`).
-7. [07 — Evaluation, Observability & Ops](docs/en/07-evaluation-observability-and-ops.md) — Offline replay, token deduplication, failure taxonomy, pre-launch checklist.
+| Ch. | Title | One-Line Takeaway | Primitive |
+| :---: | :--- | :--- | :--- |
+| 01 | [Architecture & Mental Model](docs/en/01-architecture-and-mental-model.md) | Model + Harness is the real unit of evaluation; enforce mechanics in code, not prose. | All (`01`–`06`) |
+| 02 | [Tool Design & Schema Loading](docs/en/02-tool-design-and-schema-loading.md) | Freeze a small core tool prefix and discover rare tools on demand to cut context bloat. | [`02`](primitives/02_lazy_tool_schema/) |
+| 03 | [Context & Memory Engineering](docs/en/03-context-and-memory-engineering.md) | Preserve anchors across compaction and spill huge logs to disk with head/tail previews. | [`01`](primitives/01_context_compaction/), [`03`](primitives/03_output_pagination/) |
+| 04 | [Subagents, Async & Isolation](docs/en/04-subagents-async-and-isolation.md) | Run noisy subtasks in isolated child stacks and return only bounded handoff packets. | [`04`](primitives/04_subagent_isolation/) |
+| 05 | [Control Loops, Retries & Budgets](docs/en/05-control-loops-retries-and-budgets.md) | Hash canonical arguments and trip circuit breakers before retries become doom loops. | [`05`](primitives/05_loop_breaker/) |
+| 06 | [Security, Permissions & Sandboxing](docs/en/06-security-permissions-and-sandboxing.md) | Default-deny unknown actions, contain paths, redact secrets, and log every decision. | [`06`](primitives/06_permission_sandbox/) |
+| 07 | [Evaluation, Observability & Ops](docs/en/07-evaluation-observability-and-ops.md) | Gate harness PRs with offline deterministic replay before spending live API credits. | `eval/runner.py` |
+
+## Glossary & FAQ
+
+- **Why offline deterministic replay instead of live API calls?**  
+  Live LLM calls are noisy, expensive, and vary by day. Offline replay isolates the **harness mechanics** with deterministic fixtures so anyone can verify regressions in under a second with zero cost.
+- **Do I need Claude, OpenAI, or Gemini API keys?**  
+  No. Core primitives use only the Python 3.11+ standard library and never hit the network.
+- **How do I plug in my own live model?**  
+  Implement `LiveProviderAdapter` in `eval/metrics.py` and run `python3 -m eval.runner --live --model <model-id>`.
+- **What is a KV-cache prefix invalidation?**  
+  LLM prompt caching reuses attention state only while the *beginning* of consecutive requests is byte-identical. Inserting a timestamp or unsorted tool schema near the top forces the provider to recompute everything after it.
+- **What is a no-action turn?**  
+  From *The Scaffold Effect in Coding Agents* ([arXiv:2607.22585](https://arxiv.org/abs/2607.22585)), a turn where the agent neither edits a file nor issues a new command — a practical proxy for wasted oversight tax.
 
 ## Late-2026 Harness Landscape (Verified Sources)
 

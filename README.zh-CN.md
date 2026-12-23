@@ -2,49 +2,56 @@
 
 # Agent Harness Lab
 
-零框架依赖的 Python 3.11+ **Agent Harness 原语库**、可复现的**离线确定性回放消融基准**，以及**中英双语生产工程教程**。
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+![Zero Framework](https://img.shields.io/badge/dependencies-stdlib%20only-blue)
+![Offline Reproducible](https://img.shields.io/badge/benchmarks-offline%20deterministic-orange)
 
-大多数编程 Agent 排行榜只对比模型名字，却把外围的 Harness（负责上下文管理、工具发现、重试熔断、沙箱隔离和子 Agent 交接的代码）当成隐形常量。**Agent Harness Lab** 将 6 个核心 Harness 原语拆解为干净的 `naive.py` 与 `hardened.py` 对照实现，**无需任何 API Key** 即可本地运行和量化对比。
+> **模型是司机，Harness 是汽车。**
+
+零框架依赖的 Python 3.11+ **Agent Harness 原语库**、可复现的**离线确定性回放消融基准**，以及**中英双语工程教程**。每个原语都提供清晰的 `naive.py` 与 `hardened.py` 对照实现，**无需任何 API Key** 即可本地运行与验证。
 
 ![Agent Harness Lab v0.2.0 离线确定性回放消融图](results/ablation_chart.svg)
 
-## 快速开始（3 步）
+## 选择你的学习路径
 
-1. **安装可选开发依赖**（核心原语仅使用 Python 3.11+ 标准库）：
-   ```bash
-   python3 -m pip install -e ".[dev]"
-   ```
-2. **生成夹具并运行全部 6 组消融实验**（零网络 / 零 API 调用）：
-   ```bash
-   make bench
-   ```
-   该命令依次运行 `fixtures/generate_fixtures.py` 和 `python3 -m eval.runner --output-dir results`，自动生成：
-   - `results/benchmark_summary.json` — 每组原语的完整结构化指标
-   - `results/benchmark_table.md` — 便于阅读的汇总表
-   - `results/ablation_chart.svg` — Naive vs. Hardened 并排对比图
-3. **运行测试与代码检查**：
-   ```bash
-   make test    # pytest -q（单元测试 + 端到端测试）
-   make lint    # ruff check .
-   ```
+| 路径 | 耗时 | 做什么 | 收获 |
+| :--- | :---: | :--- | :--- |
+| **5 分钟速览** | 5 分钟 | 运行 `make bench`，看下方结果表与 `results/ablation_chart.svg` | 一眼看清 6 类核心失效模式与量化权衡 |
+| **30 分钟核心机制** | 30 分钟 | 阅读第 [01](docs/zh-CN/01-architecture-and-mental-model.md)–[03](docs/zh-CN/03-context-and-memory-engineering.md) 章，并对比 `primitives/01`–`03/{naive,hardened}.py` | 掌握上下文压缩、延迟工具加载与大输出落盘分页 |
+| **完整工程深潜** | 2 小时 | 学完第 [01](docs/zh-CN/01-architecture-and-mental-model.md)–[07](docs/zh-CN/07-evaluation-observability-and-ops.md) 章，并亲手做完每章的 **2 分钟小实验** | 掌握子 Agent 隔离、熔断器、默认拒绝沙箱与离线回归门禁 |
+
+## 快速开始（零 API Key）
+
+```bash
+git clone https://github.com/xiaoyuCR7/agent-harness-lab.git
+cd agent-harness-lab
+python3 -m pip install -e ".[dev]"   # 可选；核心原语仅依赖标准库
+make bench                           # 重新生成夹具与 results/
+make test                            # pytest -q
+make lint                            # ruff check .
+```
+
+**`make bench` 真实终端输出：**
+
+```text
+python3 fixtures/generate_fixtures.py
+python3 -m eval.runner --output-dir results
+Wrote ablation reports to results
+```
+
+**`pytest -q` 真实终端输出：**
+
+```text
+..............                                                           [100%]
+14 passed in 0.48s
+```
 
 如需后续接入真实大模型 API，可查看 `eval/metrics.py` 中的 `LiveProviderAdapter`（`python3 -m eval.runner --live --model <model-id>`）。离线模式绝不会访问网络。
 
-## 离线确定性回放能测什么、不能测什么
-
-| 离线回放**可以**精确测量 | 离线回放**无法**直接测量 |
-| :--- | :--- |
-| 确定性 Token 估算（`primitives/_common.py` 中的 `estimate_tokens`） | 真实服务商分词器差异或精确账单金额 |
-| KV-Cache 前缀复用率与前缀失效次数（`CachePrefixTracker`） | 服务端缓存淘汰、TTL 过期或网络抖动 |
-| 约束、已修改文件、未解决报错与活跃技能的锚点召回率 | 真实模型是否真正*遵守*被保留下来的约束 |
-| 重复调用指纹、指数退避序列与熔断停机 | 真实模型收到恢复提示后是否能主动换策略 |
-| 路径越界拦截、密钥脱敏、误报率与审计日志覆盖率 | 夹具之外的新型间接提示注入攻击 |
-
-建议把离线消融当作**花费真实 API 额度前**的快速回归门禁。
-
 ## 离线确定性回放结果（`v0.2.0`）
 
-由 `make bench`（`mode: offline_deterministic_replay`）基于 `fixtures/` 中的确定性夹具实测产出，完整数据见 [`results/benchmark_table.md`](results/benchmark_table.md) 与 [`results/benchmark_summary.json`](results/benchmark_summary.json)。
+由 `make bench`（`mode: offline_deterministic_replay`）基于 `fixtures/` 夹具实测产出，完整数据见 [`results/benchmark_table.md`](results/benchmark_table.md) 与 [`results/benchmark_summary.json`](results/benchmark_summary.json)。
 
 | 原语 | 核心指标 | Naive | Hardened | 变化 | 次要指标（Naive → Hardened） |
 | :--- | :--- | ---: | ---: | ---: | :--- |
@@ -62,15 +69,40 @@
 - **为什么 `02 延迟工具 Schema` 的前缀复用*比率*下降（`83.1% → 75.2%`，`-7.9 pp`）？**  
   复用率公式是 `复用的前缀 Token / 本轮发送的总 Token`。Naive 每轮都重复发送约 `10K` Token 的全量工具定义，分母和分子一起膨胀，导致“比率”看似更高——但它 6 轮白白多花到 `61,152` Token，且中途加工具触发 `1` 次前缀失效。Hardened 总计只发送 `16,832` Token（`-72.5%`），失效 `0` 次。读缓存复用率时务必**结合总 Token 一起看**。
 
+### 离线确定性回放能测什么、不能测什么
+
+| **可以**精确测量 | **无法**直接测量 |
+| :--- | :--- |
+| 确定性 Token 估算（`estimate_tokens`） | 真实服务商分词器差异或精确账单金额 |
+| KV-Cache 前缀复用率与失效次数（`CachePrefixTracker`） | 服务端缓存淘汰、TTL 过期或网络抖动 |
+| 约束、已修改文件、未解决报错与活跃技能锚点召回 | 真实模型是否真正*遵守*被保留的约束 |
+| 重复指纹、退避序列与熔断停机 | 真实模型收到恢复提示后是否主动换策略 |
+| 路径越界拦截、密钥脱敏、误报率与审计覆盖率 | 夹具之外的新型间接提示注入攻击 |
+
 ## 工程教程目录（7 章）
 
-1. [01 — 架构与心智模型](docs/zh-CN/01-architecture-and-mental-model.md) — 模型与 Harness 的边界、三层循环、Scaffold Effect、生命周期 Hook 与 2026 年末生态。
-2. [02 — 工具设计与 Schema 加载](docs/zh-CN/02-tool-design-and-schema-loading.md) — 原子工具、幂等性、延迟 `tool_search`（含 HTTP 载荷与上下文窗口的区别）及 KV-Cache 权衡（原语 `02`）。
-3. [03 — 上下文与记忆工程](docs/zh-CN/03-context-and-memory-engineering.md) — Token 预算、锚点保留压缩、`PreCompact`/`PreCompress` 钩子、大输出落盘分页（原语 `01` 与 `03`）。
-4. [04 — 子 Agent、异步与隔离](docs/zh-CN/04-subagents-async-and-isolation.md) — 隔离子栈、结构化交接契约、并行扇出与 Git Worktree（原语 `04`）。
-5. [05 — 控制循环、重试与预算](docs/zh-CN/05-control-loops-retries-and-budgets.md) — 规范化指纹、指数退避、四维预算、回放/恢复/分叉（原语 `05`）。
-6. [06 — 安全、权限与沙箱](docs/zh-CN/06-security-permissions-and-sandboxing.md) — 间接提示注入防御、`PreToolUse`/`BeforeTool` 门禁、路径隔离与密钥脱敏（原语 `06`）。
-7. [07 — 评估、可观测性与运维](docs/zh-CN/07-evaluation-observability-and-ops.md) — 离线回放、Token 去重、故障分类表与上线前检查清单。
+| 章节 | 标题 | 一句话收获 | 对应原语 |
+| :---: | :--- | :--- | :--- |
+| 01 | [架构与心智模型](docs/zh-CN/01-architecture-and-mental-model.md) | 评估单元是“模型 + Harness”；确定性机制写进代码而非提示词。 | 全部（`01`–`06`） |
+| 02 | [工具设计与 Schema 加载](docs/zh-CN/02-tool-design-and-schema-loading.md) | 冻结少量核心工具前缀，按需延迟发现低频工具以大幅省 Token。 | [`02`](primitives/02_lazy_tool_schema/README.zh-CN.md) |
+| 03 | [上下文与记忆工程](docs/zh-CN/03-context-and-memory-engineering.md) | 压缩时保留结构化锚点，大日志首尾预览并落盘分页。 | [`01`](primitives/01_context_compaction/README.zh-CN.md), [`03`](primitives/03_output_pagination/README.zh-CN.md) |
+| 04 | [子 Agent、异步与隔离](docs/zh-CN/04-subagents-async-and-isolation.md) | 在隔离子栈里运行噪声探索任务，只向父线程回传有界交接包。 | [`04`](primitives/04_subagent_isolation/README.zh-CN.md) |
+| 05 | [控制循环、重试与预算](docs/zh-CN/05-control-loops-retries-and-budgets.md) | 对规范化参数做哈希指纹，在重试变成死循环前触发熔断。 | [`05`](primitives/05_loop_breaker/README.zh-CN.md) |
+| 06 | [安全、权限与沙箱](docs/zh-CN/06-security-permissions-and-sandboxing.md) | 未知命令默认拒绝，收紧路径边界、脱敏密钥并记录全量审计。 | [`06`](primitives/06_permission_sandbox/README.zh-CN.md) |
+| 07 | [评估、可观测性与运维](docs/zh-CN/07-evaluation-observability-and-ops.md) | 花真实 API 额度前，先用离线确定性回放拦截 Harness 回归。 | `eval/runner.py` |
+
+## 术语速查与 FAQ
+
+- **为什么用离线确定性回放，而不是直接跑线上 LLM API？**  
+  线上模型调用成本高、波动大且不可复现。离线回放把 **Harness 机制本身**剥离出来，1 秒内零成本验证改动是否真的有效。
+- **我需要 Claude、OpenAI 或 Gemini 的 API Key 吗？**  
+  不需要。核心原语仅使用 Python 3.11+ 标准库，全程零网络访问。
+- **如何接入我自己的真实模型？**  
+  实现 `eval/metrics.py` 中的 `LiveProviderAdapter`，然后运行 `python3 -m eval.runner --live --model <model-id>`。
+- **什么是 KV-Cache 前缀失效？**  
+  LLM 提示词缓存只有当连续请求的*开头部分*字节完全一致时才能复用计算。如果在靠近顶部的位置塞入时间戳或未排序工具 Schema，后面整段都要重新计算。
+- **什么是无动作轮次（no-action turn）？**  
+  源自 *The Scaffold Effect in Coding Agents*（[arXiv:2607.22585](https://arxiv.org/abs/2607.22585)），指既没有修改文件、也没有发出新命令的空转轮次。
 
 ## 2026 年末生态参考（已核实来源）
 

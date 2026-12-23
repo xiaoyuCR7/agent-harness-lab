@@ -1,0 +1,6 @@
+# Ensure GitHub accurately detects Python as the primary language
+Makefile linguist-detectable=false
+docs/** linguist-documentation
+results/** linguist-generated=true
+*.md linguist-documentation
+*.svg linguist-generated=true
